@@ -4,12 +4,12 @@ export function Project01() {
   return (
     <ProjectPage
       title="Stable Fluids"
-      tags={['WebGL', 'JavaScript']}
+      tags={['p5.js', 'JavaScript']}
       source="public/demo/stable-fluids.html"
       iframe={{ src: '/demo/stable-fluids.html', title: 'Stable Fluids Demo' }}
     >
       <p>
-        This project is an interactive fluid simulation based on Jos Stam's "Stable Fluids" paper. It utilizes WebGL to compute the complex Navier-Stokes equations in real-time, achieving high-performance physics simulations directly in the browser.
+        This project is an interactive fluid simulation based on Jos Stam's "Stable Fluids" paper. It uses p5.js to solve the Navier-Stokes equations in real time on a 32×32 grid, directly in the browser.
       </p>
       <p>
         You can interact with the demo above by clicking or touching and dragging across the container to create colorful fluid vortices.

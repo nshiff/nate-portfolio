@@ -17,7 +17,7 @@ export const projects: Project[] = [
   {
     id: '01',
     title: 'Stable Fluids',
-    description: "An interactive real-time fluid simulation leveraging WebGL, based on Jos Stam's Stable Fluids paper.",
+    description: "An interactive real-time fluid simulation built with p5.js, based on Jos Stam's Stable Fluids paper.",
     emoji: '🌊',
     emojiSize: '2rem',
     background: 'linear-gradient(45deg, #050505, #1a1a2e)',
