@@ -38,8 +38,10 @@ export function Home() {
       <section id="projects" style={{ paddingTop: '0' }}>
         <div className="container">
           <p style={{ color: 'var(--text-secondary)', fontSize: '1.125rem', lineHeight: '1.8', maxWidth: '800px', marginTop: '2rem' }}>
-            Software developer skilled with React, Python, Claude Code, and PostgreSQL.
-            Based in Michigan, PWHL fan, pickleball player.
+            Software developer based in metro Detroit, Michigan.
+            <br />Graduate of Western Michigan University (2012). PWHL fan, pickleball player.
+            <br />Co-founder of <a href="https://www.titlefront.com" target="_blank" rel="noopener noreferrer">Titlefront Limited</a> (2026).
+            <br /><a href="#contact">Let's Connect</a>
           </p>
           <ProjectSection
             title="Featured"
@@ -48,7 +50,7 @@ export function Home() {
           />
           <ProjectSection title="Science" projects={projectsByCategory('Science')} />
           <ProjectSection title="Mathematics" projects={projectsByCategory('Mathematics')} />
-          <ProjectSection title="Audio" projects={projectsByCategory('Audio')} />
+          <ProjectSection title="Browser APIs" projects={projectsByCategory('Browser APIs')} />
           <ProjectSection title="Miscellaneous" projects={projectsByCategory('Miscellaneous')} />
         </div>
       </section>

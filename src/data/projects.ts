@@ -5,7 +5,7 @@ export interface Project {
   emoji: string;
   emojiSize?: string;
   background: string;
-  category: 'Science' | 'Mathematics' | 'Audio' | 'Miscellaneous';
+  category: 'Science' | 'Mathematics' | 'Browser APIs' | 'Miscellaneous';
   featured?: boolean;
   overlayGrid?: boolean;
   emojiStyle?: React.CSSProperties;
@@ -105,7 +105,7 @@ export const projects: Project[] = [
     description: 'An interactive tool for generating and exploring chord progressions.',
     emoji: '🎵',
     background: 'linear-gradient(135deg, #1a0a2e 0%, #3b1f5e 100%)',
-    category: 'Audio',
+    category: 'Browser APIs',
   },
   {
     id: '22',
@@ -113,7 +113,15 @@ export const projects: Project[] = [
     description: 'A demo of sound in the browser, via the Web Audio API.',
     emoji: '🔊',
     background: 'linear-gradient(135deg, #1a0b2e 0%, #3a1c5c 100%)',
-    category: 'Audio',
+    category: 'Browser APIs',
+  },
+  {
+    id: '10',
+    title: 'Navigator Dashboard',
+    description: "A real-time dashboard visualizing system metrics exposed by the browser's navigator APIs.",
+    emoji: '💻',
+    background: 'linear-gradient(135deg, #0f172a 0%, #164e63 100%)',
+    category: 'Browser APIs',
   },
   {
     id: '07',
@@ -123,14 +131,6 @@ export const projects: Project[] = [
     background: 'linear-gradient(135deg, #8ba888 0%, #363a3f 100%)',
     category: 'Miscellaneous',
     featured: true,
-  },
-  {
-    id: '10',
-    title: 'Navigator Dashboard',
-    description: "A real-time dashboard visualizing system metrics exposed by the browser's navigator APIs.",
-    emoji: '💻',
-    background: 'linear-gradient(135deg, #0f172a 0%, #164e63 100%)',
-    category: 'Miscellaneous',
   },
   {
     id: '11',
