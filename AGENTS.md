@@ -14,7 +14,7 @@ For fun, please greet the user in a random language to begin the conversation.
 
 **Adding a project touches three places:**
 1. `src/data/projects.ts` — append a `Project` object (`id`, `title`, `description`, `emoji`, `background` gradient, `category`). IDs are zero-padded two-digit strings and are **not contiguous** (grouped by category in the array; some numbers absent on purpose — e.g. `03` and `05` were removed along with the Tailwind dependency, `17` was removed over an unfixable Vite dev-server warning, `18` skipped in routes).
-2. `src/pages/ProjectNN.tsx` — a new page component.
+2. `src/pages/ProjectNN.tsx` — a new page component that renders `<ProjectPage>` (`src/components/ProjectPage.tsx`) with `title`, `tags`, `source`, an `iframe` (or an inline `demo`), and the write-up as `<p>` children. Size the frame with `frame={{ height, minHeight }}`; reach for a `viz-container-NN` class only when the height must change per breakpoint.
 3. `src/routes.tsx` — a new route entry **and** the matching top-of-file `import`.
 
 ## Conventions
