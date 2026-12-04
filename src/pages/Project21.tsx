@@ -18,8 +18,8 @@ export function Project21() {
         The original is a single script on a standalone page. 2.0 runs inside the portfolio's React
         app and is written in TypeScript. Rooms, items, and color zones are plain data, and the game
         itself is one pure function that takes the current state and a line of input and returns the
-        output and the next state. The terminal component knows nothing about the game. Browser tests
-        play through it end to end.
+        output and the next state. The terminal component knows nothing about the game. Unit tests
+        check the map and play through the game command by command.
       </p>
       <p>
         Search Party 2.0 is built with <a href="https://marketplace.visualstudio.com/items?itemName=anthropic.claude-code" target="_blank" rel="noopener noreferrer">Claude Code in VS Code</a>.
