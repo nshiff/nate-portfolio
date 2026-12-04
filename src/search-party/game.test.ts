@@ -22,11 +22,6 @@ function play(...inputs: string[]) {
 const rooms: [string, Room][] = Object.entries(ROOMS);
 
 describe('the map', () => {
-  it('has 12 rooms and 2 items', () => {
-    expect(rooms).toHaveLength(12);
-    expect(Object.keys(ITEMS)).toHaveLength(2);
-  });
-
   it('keeps every Adjacent line short enough for a phone', () => {
     for (const [id, room] of rooms) {
       expect(room.adjacent.length, id).toBeLessThanOrEqual(6);

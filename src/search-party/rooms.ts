@@ -65,6 +65,7 @@ export const ROOMS = {
     description: 'A noisy DRILLSITE. The ocean lies somewhere below.',
     zone: 'EUROPA',
     adjacent: ['ICETUNNEL'],
+    item: 'PRETTYROCK',
   },
 
   // --- Mars ---
@@ -77,6 +78,7 @@ export const ROOMS = {
     description: 'A warm GREENHOUSE. Potato plants fill every bench.',
     zone: 'MARS',
     adjacent: ['MARSBASE'],
+    item: 'BAKEDPOTATO',
   },
   ROVERBAY: {
     description: 'A cluttered ROVERBAY. One rover is missing a wheel.',
