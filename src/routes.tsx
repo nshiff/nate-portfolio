@@ -16,7 +16,6 @@ import { Project14 } from './pages/Project14';
 import { Project15 } from './pages/Project15';
 import { Project16 } from './pages/Project16';
 import { Project18 } from './pages/Project18';
-import { Project19 } from './pages/Project19';
 import { Project20 } from './pages/Project20';
 import { Project21 } from './pages/Project21';
 import { Project22 } from './pages/Project22';
@@ -93,10 +92,6 @@ export const routes: RouteObject[] = [
       {
         path: "/project/18",
         element: <Project18 />,
-      },
-      {
-        path: "/project/19",
-        element: <Project19 />,
       },
       {
         path: "/project/20",

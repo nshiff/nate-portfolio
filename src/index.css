@@ -150,16 +150,6 @@ section {
   }
 }
 
-.viz-container-19 {
-  height: 90vh;
-}
-
-@media (min-width: 768px) {
-  .viz-container-19 {
-    min-height: 1050px;
-  }
-}
-
 .viz-container-20 {
   height: 75vh;
 }
