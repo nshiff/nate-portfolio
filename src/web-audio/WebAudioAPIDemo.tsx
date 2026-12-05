@@ -30,6 +30,9 @@ export function WebAudioAPIDemo() {
   const audioRef = useRef<Audio | null>(null);
   const stopRef = useRef<(() => void) | null>(null);
   const [playing, setPlaying] = useState(false);
+  // The animation loop reads this, so it can follow Play / Stop without restarting.
+  const playingRef = useRef(false);
+  playingRef.current = playing;
 
   useEffect(() => {
     const canvas = canvasRef.current!;
@@ -51,12 +54,20 @@ export function WebAudioAPIDemo() {
 
     let frame = 0;
     let last = performance.now();
+    let blank = true;
     function tick(now: number) {
       const dt = Math.max(0, now - last) / 1000;
       last = now;
-      // Before the first Play there's nothing to listen to; afterwards silence reads as the resting look.
-      const params = audioRef.current?.read(dt) ?? DEFAULT_PARAMS;
-      draw(ctx, canvas.clientWidth, canvas.clientHeight, dt, params);
+      // The curves only show while the music plays; stopped, the canvas is plain black.
+      if (playingRef.current) {
+        const params = audioRef.current?.read(dt) ?? DEFAULT_PARAMS;
+        draw(ctx, canvas.clientWidth, canvas.clientHeight, dt, params);
+        blank = false;
+      } else if (!blank) {
+        ctx.fillStyle = '#000';
+        ctx.fillRect(0, 0, canvas.clientWidth, canvas.clientHeight);
+        blank = true;
+      }
       frame = requestAnimationFrame(tick);
     }
     frame = requestAnimationFrame(tick);
@@ -105,7 +116,7 @@ export function WebAudioAPIDemo() {
       <canvas
         ref={canvasRef}
         role="img"
-        aria-label="Glowing curves drifting across a black background"
+        aria-label={playing ? 'Glowing curves drifting across a black background' : 'Black background'}
         style={{ display: 'block', width: '100%', height: '100%', background: '#000' }}
       />
       <button
