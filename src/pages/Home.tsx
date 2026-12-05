@@ -38,8 +38,8 @@ export function Home() {
       <section id="projects" style={{ paddingTop: '0' }}>
         <div className="container">
           <p style={{ color: 'var(--text-secondary)', fontSize: '1.125rem', lineHeight: '1.8', maxWidth: '800px', marginTop: '2rem' }}>
-            Software developer based in metro Detroit, Michigan.
-            <br />Graduate of Western Michigan University (2012). PWHL fan, pickleball player.
+            Software developer based in metro Detroit, Michigan. PWHL fan, pickleball player.
+            <br />Graduate of Western Michigan University (2012).
             <br />Co-founder of <a href="https://www.titlefront.com" target="_blank" rel="noopener noreferrer">Titlefront Limited</a> (2026).
             <br /><a href="#contact">Let's Connect</a>
           </p>
