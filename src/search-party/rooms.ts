@@ -65,7 +65,7 @@ export const ROOMS = {
     description: 'A noisy DRILLSITE. The ocean lies somewhere below.',
     zone: 'EUROPA',
     adjacent: ['ICETUNNEL'],
-    item: 'PRETTYROCK',
+    item: 'PLASMATORCH',
   },
 
   // --- Mars ---
