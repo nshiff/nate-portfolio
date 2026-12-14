@@ -5,7 +5,7 @@ export type Item = {
 // The key is the item's display name: uppercase, single token.
 export const ITEMS = {
   BAKEDPOTATO: {
-    description: 'a lukewarm BAKEDPOTATO.',
+    description: 'a BAKEDPOTATO. Just a BAKEDPOTATO.',
   },
   PLASMATORCH: {
     description: 'a standard-issue PLASMATORCH.',

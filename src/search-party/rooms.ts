@@ -1,4 +1,5 @@
 import { ITEMS } from './items';
+import { pick } from './random';
 import type { ItemId } from './items';
 import type { GameState } from './game';
 import type { ZoneId } from './zones';
@@ -11,7 +12,12 @@ export type Room = {
   adjacent: string[];
   // Picked up automatically the first time the player enters.
   item?: ItemId;
+  // Each visit, PORTAL_EXITS of these are drawn at random and added to the exits.
+  // One-way: these rooms don't link back.
+  portal?: string[];
 };
+
+export const PORTAL_EXITS = 2;
 
 // The key is the room's display name: uppercase, single token.
 export const ROOMS = {
@@ -41,20 +47,20 @@ export const ROOMS = {
   HANGAR: {
     description: 'A busy HANGAR with several shuttles and ... something else.',
     zone: 'HOMEBASE',
-    adjacent: ['HALLWAY', 'WEIRDPORTAL'],
+    adjacent: ['HALLWAY', 'WEIRDPORTAL', 'DOCKINGRING'],
   },
   WEIRDPORTAL: {
     description: 'You just walked into a WEIRDPORTAL. Better not dilly dally, I suppose.',
     zone: 'WEIRDPORTAL',
-    adjacent: ['HANGAR', 'SPACEDECK', 'MARSBASE'],
-    item: 'SHINYCOIN',
+    adjacent: ['HANGAR'],
+    portal: ['SPACEDECK', 'MARSBASE', 'DOCKINGRING', 'LANDER', 'SHORELINE'],
   },
 
   // --- Europa ---
   SPACEDECK: {
     description: 'A chilly SPACEDECK. Jupiter fills half the sky.',
     zone: 'EUROPA',
-    adjacent: ['WEIRDPORTAL', 'ICETUNNEL'],
+    adjacent: ['ICETUNNEL'],
   },
   ICETUNNEL: {
     description: 'A narrow ICETUNNEL. The walls glow a faint blue.',
@@ -64,7 +70,7 @@ export const ROOMS = {
   DRILLSITE: {
     description: 'A noisy DRILLSITE. The ocean lies somewhere below.',
     zone: 'EUROPA',
-    adjacent: ['ICETUNNEL'],
+    adjacent: ['ICETUNNEL', 'DOCKINGRING'],
     item: 'PLASMATORCH',
   },
 
@@ -72,7 +78,7 @@ export const ROOMS = {
   MARSBASE: {
     description: 'A dusty MARSBASE. Red sand piles against every window.',
     zone: 'MARS',
-    adjacent: ['WEIRDPORTAL', 'GREENHOUSE', 'ROVERBAY'],
+    adjacent: ['GREENHOUSE', 'ROVERBAY'],
   },
   GREENHOUSE: {
     description: 'A warm GREENHOUSE. Potato plants fill every bench.',
@@ -83,7 +89,48 @@ export const ROOMS = {
   ROVERBAY: {
     description: 'A cluttered ROVERBAY. One rover is missing a wheel.',
     zone: 'MARS',
-    adjacent: ['MARSBASE'],
+    adjacent: ['MARSBASE', 'DOCKINGRING'],
+  },
+
+  // --- The station ---
+  DOCKINGRING: {
+    description: 'A humming DOCKINGRING. Airlocks line both walls.',
+    zone: 'STATION',
+    adjacent: ['HANGAR', 'DRILLSITE', 'ROVERBAY', 'FOODCOURT'],
+  },
+  FOODCOURT: {
+    description: 'A bright FOODCOURT. Every stall is open and none are staffed.',
+    zone: 'STATION',
+    adjacent: ['DOCKINGRING', 'ARCADE', 'LANDER'],
+  },
+  ARCADE: {
+    description: 'A loud ARCADE. Every machine is showing its title screen.',
+    zone: 'STATION',
+    adjacent: ['FOODCOURT', 'SHORELINE'],
+  },
+
+  // --- The moon ---
+  LANDER: {
+    description: 'You find yourself in a tidy LANDER.',
+    zone: 'MOON',
+    adjacent: ['FOODCOURT', 'CRATER'],
+  },
+  CRATER: {
+    description: 'A geometric pattern adorns the CRATER.',
+    zone: 'MOON',
+    adjacent: ['LANDER'],
+  },
+
+  // --- Titan ---
+  SHORELINE: {
+    description: 'A long SHORELINE. Orange haze hides the far end.',
+    zone: 'TITAN',
+    adjacent: ['ARCADE', 'METHANELAKE'],
+  },
+  METHANELAKE: {
+    description: 'A still METHANELAKE. Nothing ripples.',
+    zone: 'TITAN',
+    adjacent: ['SHORELINE'],
   },
 } satisfies Record<string, Room>;
 
@@ -93,22 +140,37 @@ export function isRoomId(id: string): id is RoomId {
   return Object.hasOwn(ROOMS, id);
 }
 
+/** Where the player can walk from here: the room's links, plus any portal exits drawn this visit. */
+export function exits(state: GameState): string[] {
+  const room: Room = ROOMS[state.room];
+  return room.portal ? [...room.adjacent, ...state.portal] : room.adjacent;
+}
+
 /**
  * Move the player into a room: describe it, pick up its item if not yet found,
- * then list its neighbours, A-Z.
+ * then list where they can go next, A-Z. Entering a portal draws its exits.
  */
-export function enterRoom(state: GameState, id: RoomId) {
+export function enterRoom(state: GameState, id: RoomId): { output: string; state: GameState } {
   const room: Room = ROOMS[id];
-  const item = room.item && !state.found.includes(room.item) ? room.item : undefined;
+  const placed = room.item ?? state.scattered[id];
+  const item = placed && !state.found.includes(placed) ? placed : undefined;
+
+  const [portal, seed] = room.portal
+    ? pick(state.seed, room.portal as RoomId[], PORTAL_EXITS)
+    : [[], state.seed];
+  const next: GameState = {
+    ...state,
+    room: id,
+    found: item ? [...state.found, item] : state.found,
+    seed,
+    portal,
+  };
 
   const output = [room.description];
   if (item) {
     output.push(`You find ${ITEMS[item].description}`);
   }
-  output.push(`Adjacent:\n${[...room.adjacent].sort().join(', ')}`);
+  output.push(`Adjacent:\n${[...exits(next)].sort().join(', ')}`);
 
-  return {
-    output: output.join('\n\n'),
-    state: { room: id, found: item ? [...state.found, item] : state.found },
-  };
+  return { output: output.join('\n\n'), state: next };
 }

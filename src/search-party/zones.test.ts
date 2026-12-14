@@ -85,10 +85,13 @@ describe('currentTheme', () => {
     state = respond(state, 'walk HANGAR')!.state;
     state = respond(state, 'walk WEIRDPORTAL')!.state;
     expect(currentTheme(state)).toBe(ZONES.WEIRDPORTAL);
-    state = respond(state, 'walk SPACEDECK')!.state;
+    state = respond(state, 'walk HANGAR')!.state;
+    state = respond(state, 'walk DOCKINGRING')!.state;
+    expect(currentTheme(state)).toBe(ZONES.STATION);
+    state = respond(state, 'walk DRILLSITE')!.state;
     expect(currentTheme(state)).toBe(ZONES.EUROPA);
-    state = respond(state, 'walk WEIRDPORTAL')!.state;
-    state = respond(state, 'walk MARSBASE')!.state;
+    state = respond(state, 'walk DOCKINGRING')!.state;
+    state = respond(state, 'walk ROVERBAY')!.state;
     expect(currentTheme(state)).toBe(ZONES.MARS);
   });
 });

@@ -1,5 +1,4 @@
-import { ROOMS, enterRoom, isRoomId } from './rooms';
-import type { Room } from './rooms';
+import { enterRoom, exits, isRoomId } from './rooms';
 import type { GameState } from './game';
 
 export type Command = {
@@ -25,8 +24,7 @@ export const COMMANDS: Record<string, Command> = {
       if (!target) {
         return { output: 'Try: WALK ROOMNAME' };
       }
-      const room: Room = ROOMS[state.room];
-      if (!isRoomId(target) || !room.adjacent.includes(target)) {
+      if (!isRoomId(target) || !exits(state).includes(target)) {
         return { output: `Cannot walk to ${target} from here.` };
       }
       return enterRoom(state, target);

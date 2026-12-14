@@ -1,13 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { INTRO, START, respond } from './game';
+import { INTRO, START, newGame, respond } from './game';
 import type { GameState } from './game';
 import { ITEMS } from './items';
-import { ROOMS } from './rooms';
+import { PORTAL_EXITS, ROOMS } from './rooms';
 import type { Room } from './rooms';
 
-/** Run a sequence of inputs from START, returning the final state and the last output. */
+// START with nothing scattered, so exact room text doesn't depend on where this seed drops the coin.
+const PLAIN: GameState = { ...START, scattered: {} };
+
+/** Run a sequence of inputs from PLAIN (or a given state), returning the final state and the last output. */
 function play(...inputs: string[]) {
-  let state: GameState = START;
+  return playFrom(PLAIN, ...inputs);
+}
+
+function playFrom(start: GameState, ...inputs: string[]) {
+  let state = start;
   let output: string | undefined;
   for (const input of inputs) {
     const result = respond(state, input);
@@ -24,7 +31,7 @@ const rooms: [string, Room][] = Object.entries(ROOMS);
 describe('the map', () => {
   it('keeps every Adjacent line short enough for a phone', () => {
     for (const [id, room] of rooms) {
-      expect(room.adjacent.length, id).toBeLessThanOrEqual(6);
+      expect(room.adjacent.length + (room.portal ? PORTAL_EXITS : 0), id).toBeLessThanOrEqual(6);
     }
   });
 
@@ -62,9 +69,53 @@ describe('the map', () => {
     expect([...seen].sort()).toEqual(Object.keys(ROOMS).sort());
   });
 
-  it('places every item in exactly one room', () => {
-    const placed = rooms.map(([, room]) => room.item).filter(Boolean).sort();
-    expect(placed).toEqual(Object.keys(ITEMS).sort());
+  it('gives each room at most one item, and puts no item in two rooms', () => {
+    const placed = rooms.map(([, room]) => room.item).filter(Boolean);
+    expect(new Set(placed).size).toBe(placed.length);
+  });
+
+  it('links portal exits to real rooms, one-way', () => {
+    for (const [id, room] of rooms) {
+      for (const next of room.portal ?? []) {
+        expect(Object.keys(ROOMS), `${id} => ${next}`).toContain(next);
+        expect((ROOMS as Record<string, Room>)[next].adjacent, `${next} -> ${id}`).not.toContain(id);
+        expect(room.adjacent, `${id} => ${next}`).not.toContain(next);
+      }
+      expect((room.portal ?? []).length, id).toBeGreaterThanOrEqual(room.portal ? PORTAL_EXITS : 0);
+    }
+  });
+});
+
+describe('newGame', () => {
+  const seeds = Array.from({ length: 50 }, (_, i) => i * 7919);
+
+  it('places every item exactly once, whatever the seed', () => {
+    for (const seed of seeds) {
+      const { scattered } = newGame(seed);
+      const placed = [...rooms.map(([, room]) => room.item), ...Object.values(scattered)].filter(Boolean).sort();
+      expect(placed, `seed ${seed}`).toEqual(Object.keys(ITEMS).sort());
+    }
+  });
+
+  it('never drops an item in the BEDROOM or a room that has its own', () => {
+    for (const seed of seeds) {
+      for (const id of Object.keys(newGame(seed).scattered)) {
+        expect(id).not.toBe('BEDROOM');
+        expect((ROOMS as Record<string, Room>)[id].item, id).toBeUndefined();
+      }
+    }
+  });
+
+  it('drops items in different rooms across seeds', () => {
+    const spots = new Set(seeds.map((seed) => Object.keys(newGame(seed).scattered).join()));
+    expect(spots.size).toBeGreaterThan(1);
+  });
+
+  it('picks up a scattered item on entering its room', () => {
+    const state: GameState = { ...PLAIN, scattered: { LIVINGROOM: 'SHINYCOIN' } };
+    const { state: after, output } = playFrom(state, 'walk LIVINGROOM');
+    expect(output).toContain('You find a SHINYCOIN. Your lucky day!');
+    expect(after.found).toEqual(['SHINYCOIN']);
   });
 });
 
@@ -147,23 +198,53 @@ describe('WALK', () => {
 });
 
 describe('the WEIRDPORTAL', () => {
-  it('is entered from the HANGAR, whatever the player has found', () => {
-    for (const route of [[], ['walk GALLEY', 'walk HALLWAY']]) {
-      expect(play('walk LIVINGROOM', 'walk HALLWAY', ...route, 'walk HANGAR', 'walk WEIRDPORTAL').output).toBe(
+  const toPortal = ['walk LIVINGROOM', 'walk HALLWAY', 'walk HANGAR', 'walk WEIRDPORTAL'];
+  const pool = ROOMS.WEIRDPORTAL.portal;
+
+  it('always leads back to the HANGAR, plus two exits drawn from its pool', () => {
+    for (let seed = 0; seed < 50; seed++) {
+      const { state, output } = playFrom({ ...PLAIN, seed }, ...toPortal);
+      expect(state.portal).toHaveLength(PORTAL_EXITS);
+      expect(new Set(state.portal).size).toBe(PORTAL_EXITS);
+      for (const exit of state.portal) {
+        expect(pool).toContain(exit);
+      }
+      expect(output).toBe(
         'You just walked into a WEIRDPORTAL. Better not dilly dally, I suppose.\n\n' +
-        'You find a SHINYCOIN. Your lucky day!\n\n' +
-        'Adjacent:\nHANGAR, MARSBASE, SPACEDECK',
+        `Adjacent:\n${['HANGAR', ...state.portal].sort().join(', ')}`,
       );
     }
   });
 
-  it('leads on to the SPACEDECK', () => {
-    const { state, output } = play('walk LIVINGROOM', 'walk HALLWAY', 'walk HANGAR', 'walk WEIRDPORTAL', 'walk SPACEDECK');
-    expect(state.room).toBe('SPACEDECK');
-    expect(output).toBe(
-      'A chilly SPACEDECK. Jupiter fills half the sky.\n\n' +
-      'Adjacent:\nICETUNNEL, WEIRDPORTAL',
-    );
+  it('draws new exits on each visit', () => {
+    const draws = new Set<string>();
+    let state = playFrom(PLAIN, ...toPortal).state;
+    for (let i = 0; i < 20; i++) {
+      draws.add([...state.portal].sort().join());
+      state = playFrom(state, 'walk HANGAR', 'walk WEIRDPORTAL').state;
+    }
+    expect(draws.size).toBeGreaterThan(1);
+  });
+
+  it('walks through a drawn exit, and the way back is closed', () => {
+    const at = playFrom(PLAIN, ...toPortal).state;
+    const exit = at.portal[0];
+    const { state, output } = playFrom(at, `walk ${exit}`);
+    expect(state.room).toBe(exit);
+    expect(state.portal).toEqual([]);
+    expect(output).not.toContain('WEIRDPORTAL');
+    expect(playFrom(state, 'walk WEIRDPORTAL').output).toBe('Cannot walk to WEIRDPORTAL from here.');
+  });
+
+  it('refuses a pool room that was not drawn', () => {
+    const at = playFrom(PLAIN, ...toPortal).state;
+    const undrawn = pool.find((id) => !at.portal.includes(id as never))!;
+    expect(playFrom(at, `walk ${undrawn}`).output).toBe(`Cannot walk to ${undrawn} from here.`);
+  });
+
+  it('is skippable: the DOCKINGRING leads home to the HANGAR', () => {
+    expect(play('walk LIVINGROOM', 'walk HALLWAY', 'walk HANGAR', 'walk DOCKINGRING', 'walk HANGAR').state.room)
+      .toBe('HANGAR');
   });
 });
 

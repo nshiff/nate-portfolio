@@ -1,20 +1,41 @@
 import { COMMANDS } from './commands';
+import { ITEMS } from './items';
 import type { ItemId } from './items';
+import { pick } from './random';
 import { ROOMS, enterRoom } from './rooms';
-import type { RoomId } from './rooms';
+import type { Room, RoomId } from './rooms';
 import { ZONES } from './zones';
 
 export type GameState = {
   room: RoomId;
   found: ItemId[];
+  // Drives every random draw; each draw moves it on, so `respond` stays pure.
+  seed: number;
+  // The exits drawn on entering a portal room; empty elsewhere.
+  portal: RoomId[];
+  // Where this game dropped the items that no room holds in its data.
+  scattered: Partial<Record<RoomId, ItemId>>;
 };
 
-// Starting the game counts as entering the BEDROOM, so any item there is picked up at once.
-const opening = enterRoom({ room: 'BEDROOM', found: [] }, 'BEDROOM');
+const FIRST_ROOM: RoomId = 'BEDROOM';
 
-export const START: GameState = opening.state;
+const rooms: [RoomId, Room][] = Object.entries(ROOMS) as [RoomId, Room][];
 
-export const INTRO = `Welcome! Run HELP to list available commands.\n\n${opening.output}`;
+// Items no room holds are dropped somewhere new each game, one to a room, but
+// never in the first room (the intro is fixed) or a room with its own item.
+const SCATTERED = (Object.keys(ITEMS) as ItemId[]).filter((item) => !rooms.some(([, room]) => room.item === item));
+const DROP_ROOMS = rooms.filter(([id, room]) => id !== FIRST_ROOM && !room.item).map(([id]) => id);
+
+/** A new game, its random choices all following from `seed`. Starting counts as entering the first room. */
+export function newGame(seed: number): GameState {
+  const [drops, next] = pick(seed, DROP_ROOMS, SCATTERED.length);
+  const scattered = Object.fromEntries(drops.map((room, i) => [room, SCATTERED[i]]));
+  return enterRoom({ room: FIRST_ROOM, found: [], seed: next, portal: [], scattered }, FIRST_ROOM).state;
+}
+
+export const START: GameState = newGame(0);
+
+export const INTRO = `Welcome! Run HELP to list available commands.\n\n${enterRoom(START, FIRST_ROOM).output}`;
 
 /** The terminal colours for the zone the player is in. */
 export function currentTheme(state: GameState) {
