@@ -1,4 +1,4 @@
-import { COMMANDS } from './commands';
+import { COMMANDS, DEFAULT_ALIASES } from './commands';
 import { ITEMS } from './items';
 import type { ItemId } from './items';
 import { pick } from './random';
@@ -15,6 +15,8 @@ export type GameState = {
   portal: RoomId[];
   // Where this game dropped the items that no room holds in its data.
   scattered: Partial<Record<RoomId, ItemId>>;
+  // Player-defined short names: alias -> command name, both uppercase.
+  aliases: Record<string, string>;
 };
 
 const FIRST_ROOM: RoomId = 'BEDROOM';
@@ -30,7 +32,9 @@ const DROP_ROOMS = rooms.filter(([id, room]) => id !== FIRST_ROOM && !room.item)
 export function newGame(seed: number): GameState {
   const [drops, next] = pick(seed, DROP_ROOMS, SCATTERED.length);
   const scattered = Object.fromEntries(drops.map((room, i) => [room, SCATTERED[i]]));
-  return enterRoom({ room: FIRST_ROOM, found: [], seed: next, portal: [], scattered }, FIRST_ROOM).state;
+  return enterRoom({
+    room: FIRST_ROOM, found: [], seed: next, portal: [], scattered, aliases: DEFAULT_ALIASES,
+  }, FIRST_ROOM).state;
 }
 
 export const START: GameState = newGame(0);
@@ -53,7 +57,8 @@ export function respond(state: GameState, raw: string): { output: string; state:
   }
 
   const [name, ...rest] = trimmed.split(/\s+/);
-  const command = COMMANDS[name.toUpperCase()];
+  const typed = name.toUpperCase();
+  const command = COMMANDS[Object.hasOwn(state.aliases, typed) ? state.aliases[typed] : typed];
   if (!command) {
     return {
       output: `Unknown command: ${trimmed.toUpperCase()}.\nRun HELP to list available commands.`,

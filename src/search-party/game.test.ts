@@ -131,12 +131,12 @@ describe('INTRO', () => {
 
 describe('respond', () => {
   it('lists the available commands for HELP, A-Z', () => {
-    expect(play('HELP').output).toBe('ABOUT\tHELP\tITEMS\tWALK');
+    expect(play('HELP').output).toBe('ABOUT\tALIAS\tHELP\tITEMS\tWALK');
   });
 
   it('matches command names case-insensitively and ignores surrounding space', () => {
-    expect(play('help').output).toBe('ABOUT\tHELP\tITEMS\tWALK');
-    expect(play('  Help  ').output).toBe('ABOUT\tHELP\tITEMS\tWALK');
+    expect(play('help').output).toBe('ABOUT\tALIAS\tHELP\tITEMS\tWALK');
+    expect(play('  Help  ').output).toBe('ABOUT\tALIAS\tHELP\tITEMS\tWALK');
   });
   it('reports an unknown command in caps, with the HELP tip', () => {
     expect(play('teleport forest').output).toBe(
@@ -245,6 +245,46 @@ describe('the WEIRDPORTAL', () => {
   it('is skippable: the DOCKINGRING leads home to the HANGAR', () => {
     expect(play('walk LIVINGROOM', 'walk HALLWAY', 'walk HANGAR', 'walk DOCKINGRING', 'walk HANGAR').state.room)
       .toBe('HANGAR');
+  });
+});
+
+describe('ALIAS', () => {
+  it('prints usage and the current aliases, A-Z, when run bare', () => {
+    expect(play('alias').output).toBe('Usage: ALIAS short longversion\nALIAS W WALK');
+    expect(play('alias L ITEMS', 'alias').output).toBe(
+      'Usage: ALIAS short longversion\nALIAS L ITEMS\nALIAS W WALK',
+    );
+  });
+
+  it('starts with W for WALK', () => {
+    expect(play('w livingroom').state.room).toBe('LIVINGROOM');
+    expect(play('W LIVINGROOM', 'W HALLWAY').state.room).toBe('HALLWAY');
+  });
+
+  it('adds an alias, case-insensitively, that runs its command', () => {
+    const { state, output } = play('alias i items');
+    expect(output).toBe('I now runs ITEMS.');
+    expect(playFrom(state, 'I').output).toBe('No items found.');
+  });
+
+  it('can point an existing alias somewhere else', () => {
+    const { state } = play('alias W ITEMS');
+    expect(playFrom(state, 'w').output).toBe('No items found.');
+  });
+
+  it('refuses to shadow a command or alias an unknown one', () => {
+    expect(play('alias HELP WALK').output).toBe('HELP is already a command.');
+    expect(play('alias T TELEPORT').output).toBe('Unknown command: TELEPORT.');
+    expect(play('alias T TELEPORT').state.aliases).toEqual({ W: 'WALK' });
+  });
+
+  it('prints usage for the wrong number of words', () => {
+    expect(play('alias W').output).toBe('Usage: ALIAS short longversion\nALIAS W WALK');
+    expect(play('alias A B C').output).toBe('Usage: ALIAS short longversion\nALIAS W WALK');
+  });
+
+  it('reports an unaliased short name as unknown', () => {
+    expect(play('x').output).toBe('Unknown command: X.\nRun HELP to list available commands.');
   });
 });
 

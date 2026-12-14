@@ -6,8 +6,32 @@ export type Command = {
   run: (state: GameState, arg: string) => { output: string; state?: GameState };
 };
 
+// Short names a new game starts with: alias -> command.
+export const DEFAULT_ALIASES: Record<string, string> = {
+  W: 'WALK',
+};
+
 // The key is the command's name as typed, and doubles as its HELP entry.
 export const COMMANDS: Record<string, Command> = {
+  ALIAS: {
+    run: (state, arg) => {
+      const [short, long, ...extra] = arg.trim().toUpperCase().split(/\s+/).filter(Boolean);
+      if (!short || !long || extra.length) {
+        const list = Object.entries(state.aliases).sort().map(([alias, command]) => `ALIAS ${alias} ${command}`);
+        return { output: ['Usage: ALIAS short longversion', ...list].join('\n') };
+      }
+      if (Object.hasOwn(COMMANDS, short)) {
+        return { output: `${short} is already a command.` };
+      }
+      if (!Object.hasOwn(COMMANDS, long)) {
+        return { output: `Unknown command: ${long}.` };
+      }
+      return {
+        output: `${short} now runs ${long}.`,
+        state: { ...state, aliases: { ...state.aliases, [short]: long } },
+      };
+    },
+  },
   ABOUT: {
     run: () => ({
       output:
