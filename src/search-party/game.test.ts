@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { FORTUNES } from './commands';
 import { INTRO, START, newGame, respond } from './game';
 import type { GameState } from './game';
 import { ITEMS } from './items';
@@ -295,12 +296,23 @@ describe('ALIAS', () => {
 });
 
 describe('DEMO', () => {
-  it('asks for the glitch again, printing nothing, each time', () => {
+  it('asks for the glitch again, each time', () => {
     expect(START.glitches).toBe(0);
-    const { state, output } = play('demo');
-    expect(output).toBe('');
+    const { state } = play('demo');
     expect(state.glitches).toBe(1);
     expect(playFrom(state, 'DEMO').state.glitches).toBe(2);
+  });
+
+  it('prints a fortune from the list, varying from run to run', () => {
+    const seen = new Set<string>();
+    let state = PLAIN;
+    for (let i = 0; i < 30; i++) {
+      const result = playFrom(state, 'demo');
+      expect(FORTUNES).toContain(result.output);
+      seen.add(result.output!);
+      state = result.state;
+    }
+    expect(seen.size).toBeGreaterThan(1);
   });
 });
 
