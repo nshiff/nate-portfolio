@@ -668,8 +668,7 @@
             canvas.addEventListener('pointercancel', endPointer);
             canvas.addEventListener('pointerleave', endPointer);
 
-            function idleSplats() {
-                var count = isMobile ? 3 : 5;
+            function idleSplats(count) {
                 for (var i = 0; i < count; i++) {
                     var color = hsvColor(hue += 0.09);
                     color.r *= 6;
@@ -802,7 +801,7 @@
                 } else {
                     if (dt > 0) step(dt);
                     if (now - lastInteraction > 8000) {
-                        idleSplats();
+                        idleSplats(isMobile ? 3 : 5);
                         lastInteraction = now;
                     }
                 }
@@ -823,7 +822,7 @@
             resizeCanvas();
             initFramebuffers();
             if (!prefersReducedMotion) {
-                idleSplats();
+                idleSplats(isMobile ? 12 : 20);
                 setTimeout(function () { hint.classList.add('faded'); }, 6000);
             } else {
                 hint.textContent = 'touch & drag to stir the fluid';
