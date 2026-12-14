@@ -13,7 +13,7 @@ export type Room = {
   // Picked up automatically the first time the player enters.
   item?: ItemId;
   // Each visit, PORTAL_EXITS of these are drawn at random and added to the exits.
-  // One-way: these rooms don't link back.
+  // The way back is fixed: each of these rooms lists the portal in its adjacent.
   portal?: string[];
 };
 
@@ -47,7 +47,7 @@ export const ROOMS = {
   HANGAR: {
     description: 'A busy HANGAR with several shuttles and ... something else.',
     zone: 'HOMEBASE',
-    adjacent: ['HALLWAY', 'WEIRDPORTAL', 'DOCKINGRING'],
+    adjacent: ['HALLWAY', 'WEIRDPORTAL'],
   },
   WEIRDPORTAL: {
     description: 'You just walked into a WEIRDPORTAL. Better not dilly dally, I suppose.',
@@ -60,7 +60,7 @@ export const ROOMS = {
   SPACEDECK: {
     description: 'A chilly SPACEDECK. Jupiter fills half the sky.',
     zone: 'EUROPA',
-    adjacent: ['ICETUNNEL'],
+    adjacent: ['WEIRDPORTAL', 'ICETUNNEL'],
   },
   ICETUNNEL: {
     description: 'A narrow ICETUNNEL. The walls glow a faint blue.',
@@ -78,7 +78,7 @@ export const ROOMS = {
   MARSBASE: {
     description: 'A dusty MARSBASE. Red sand piles against every window.',
     zone: 'MARS',
-    adjacent: ['GREENHOUSE', 'ROVERBAY'],
+    adjacent: ['WEIRDPORTAL', 'GREENHOUSE', 'ROVERBAY'],
   },
   GREENHOUSE: {
     description: 'A warm GREENHOUSE. Potato plants fill every bench.',
@@ -96,7 +96,7 @@ export const ROOMS = {
   DOCKINGRING: {
     description: 'A humming DOCKINGRING. Airlocks line both walls.',
     zone: 'STATION',
-    adjacent: ['HANGAR', 'DRILLSITE', 'ROVERBAY', 'FOODCOURT'],
+    adjacent: ['WEIRDPORTAL', 'DRILLSITE', 'ROVERBAY', 'FOODCOURT'],
   },
   FOODCOURT: {
     description: 'A bright FOODCOURT. Every stall is open and none are staffed.',
@@ -113,7 +113,7 @@ export const ROOMS = {
   LANDER: {
     description: 'You find yourself in a tidy LANDER.',
     zone: 'MOON',
-    adjacent: ['FOODCOURT', 'CRATER'],
+    adjacent: ['WEIRDPORTAL', 'FOODCOURT', 'CRATER'],
   },
   CRATER: {
     description: 'A geometric pattern adorns the CRATER.',
@@ -125,7 +125,7 @@ export const ROOMS = {
   SHORELINE: {
     description: 'A long SHORELINE. Orange haze hides the far end.',
     zone: 'TITAN',
-    adjacent: ['ARCADE', 'METHANELAKE'],
+    adjacent: ['WEIRDPORTAL', 'ARCADE', 'METHANELAKE'],
   },
   METHANELAKE: {
     description: 'A still METHANELAKE. Nothing ripples.',

@@ -85,8 +85,8 @@ describe('currentTheme', () => {
     state = respond(state, 'walk HANGAR')!.state;
     state = respond(state, 'walk WEIRDPORTAL')!.state;
     expect(currentTheme(state)).toBe(ZONES.WEIRDPORTAL);
-    state = respond(state, 'walk HANGAR')!.state;
-    state = respond(state, 'walk DOCKINGRING')!.state;
+    // Fix the portal's draw so the walk doesn't depend on the seed.
+    state = respond({ ...state, portal: ['DOCKINGRING'] }, 'walk DOCKINGRING')!.state;
     expect(currentTheme(state)).toBe(ZONES.STATION);
     state = respond(state, 'walk DRILLSITE')!.state;
     expect(currentTheme(state)).toBe(ZONES.EUROPA);

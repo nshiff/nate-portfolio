@@ -46,7 +46,9 @@ describe('the map', () => {
       for (const next of room.adjacent) {
         expect(next, `${id} -> ${next}`).not.toBe(id);
         expect(Object.keys(ROOMS), `${id} -> ${next}`).toContain(next);
-        expect((ROOMS as Record<string, Room>)[next].adjacent, `${next} -> ${id}`).toContain(id);
+        // A portal's side of the link is its pool, drawn from on each visit.
+        const back = (ROOMS as Record<string, Room>)[next];
+        expect([...back.adjacent, ...(back.portal ?? [])], `${next} -> ${id}`).toContain(id);
       }
     }
   });
@@ -59,7 +61,8 @@ describe('the map', () => {
     const seen = new Set<string>([START.room]);
     const queue: string[] = [START.room];
     while (queue.length) {
-      for (const next of (ROOMS as Record<string, Room>)[queue.shift()!].adjacent) {
+      const room: Room = (ROOMS as Record<string, Room>)[queue.shift()!];
+      for (const next of [...room.adjacent, ...(room.portal ?? [])]) {
         if (!seen.has(next)) {
           seen.add(next);
           queue.push(next);
@@ -74,11 +77,11 @@ describe('the map', () => {
     expect(new Set(placed).size).toBe(placed.length);
   });
 
-  it('links portal exits to real rooms, one-way', () => {
+  it('links portal exits to real rooms, each with a fixed way back', () => {
     for (const [id, room] of rooms) {
       for (const next of room.portal ?? []) {
         expect(Object.keys(ROOMS), `${id} => ${next}`).toContain(next);
-        expect((ROOMS as Record<string, Room>)[next].adjacent, `${next} -> ${id}`).not.toContain(id);
+        expect((ROOMS as Record<string, Room>)[next].adjacent, `${next} -> ${id}`).toContain(id);
         expect(room.adjacent, `${id} => ${next}`).not.toContain(next);
       }
       expect((room.portal ?? []).length, id).toBeGreaterThanOrEqual(room.portal ? PORTAL_EXITS : 0);
@@ -226,14 +229,15 @@ describe('the WEIRDPORTAL', () => {
     expect(draws.size).toBeGreaterThan(1);
   });
 
-  it('walks through a drawn exit, and the way back is closed', () => {
-    const at = playFrom(PLAIN, ...toPortal).state;
-    const exit = at.portal[0];
-    const { state, output } = playFrom(at, `walk ${exit}`);
-    expect(state.room).toBe(exit);
-    expect(state.portal).toEqual([]);
-    expect(output).not.toContain('WEIRDPORTAL');
-    expect(playFrom(state, 'walk WEIRDPORTAL').output).toBe('Cannot walk to WEIRDPORTAL from here.');
+  it('walks through a drawn exit, and back again', () => {
+    for (const exit of pool) {
+      const at: GameState = { ...playFrom(PLAIN, ...toPortal).state, portal: [exit as never] };
+      const { state, output } = playFrom(at, `walk ${exit}`);
+      expect(state.room).toBe(exit);
+      expect(state.portal).toEqual([]);
+      expect(output).toContain('WEIRDPORTAL');
+      expect(playFrom(state, 'walk WEIRDPORTAL').state.room).toBe('WEIRDPORTAL');
+    }
   });
 
   it('refuses a pool room that was not drawn', () => {
@@ -242,9 +246,11 @@ describe('the WEIRDPORTAL', () => {
     expect(playFrom(at, `walk ${undrawn}`).output).toBe(`Cannot walk to ${undrawn} from here.`);
   });
 
-  it('is skippable: the DOCKINGRING leads home to the HANGAR', () => {
-    expect(play('walk LIVINGROOM', 'walk HALLWAY', 'walk HANGAR', 'walk DOCKINGRING', 'walk HANGAR').state.room)
-      .toBe('HANGAR');
+  it('is the only way from the HANGAR to the far side', () => {
+    expect(play('walk LIVINGROOM', 'walk HALLWAY', 'walk HANGAR').output).toBe(
+      'A busy HANGAR with several shuttles and ... something else.\n\n' +
+      'Adjacent:\nHALLWAY, WEIRDPORTAL',
+    );
   });
 });
 
