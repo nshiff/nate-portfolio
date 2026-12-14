@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+/// <reference types="node" />
+import nodeConsole from 'node:console';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { StrictMode, act, createElement } from 'react';
 import { hydrateRoot } from 'react-dom/client';
@@ -49,7 +51,19 @@ async function hydrate(pathname: string) {
   const container = document.createElement('div');
   container.id = 'root';
   container.innerHTML = serverHtml;
-  document.body.appendChild(container);
+
+  // Attaching the page makes happy-dom report every <iframe> demo it won't load
+  // (iframe loading is off by design). Drop just that report; pass anything else through.
+  // happy-dom logs to Node's own console, not the one Vitest gives the test.
+  const logError = nodeConsole.error.bind(nodeConsole);
+  const iframeSpy = vi.spyOn(nodeConsole, 'error').mockImplementation((...args: unknown[]) => {
+    if (!String(args[0]).includes('Iframe page loading is disabled')) logError(...args);
+  });
+  try {
+    document.body.appendChild(container);
+  } finally {
+    iframeSpy.mockRestore();
+  }
 
   const errors: string[] = [];
   const errorSpy = vi.spyOn(console, 'error').mockImplementation((...args: unknown[]) => {
