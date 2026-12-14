@@ -632,7 +632,6 @@
 
             var hue = Math.random();
             var pointers = new Map();
-            var lastInteraction = 0;
 
             function getPos(e) {
                 var rect = canvas.getBoundingClientRect();
@@ -646,7 +645,6 @@
                 var pos = getPos(e);
                 pointers.set(e.pointerId, { x: pos.x, y: pos.y, deltaX: 0, deltaY: 0, color: hsvColor(hue += 0.13) });
                 try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* noop */ }
-                lastInteraction = performance.now();
                 hint.classList.add('faded');
             });
 
@@ -658,7 +656,6 @@
                 pointer.deltaY += pos.y - pointer.y;
                 pointer.x = pos.x;
                 pointer.y = pos.y;
-                lastInteraction = performance.now();
             });
 
             function endPointer(e) {
@@ -668,7 +665,8 @@
             canvas.addEventListener('pointercancel', endPointer);
             canvas.addEventListener('pointerleave', endPointer);
 
-            function idleSplats(count) {
+            function initialSplats() {
+                var count = isMobile ? 12 : 20;
                 for (var i = 0; i < count; i++) {
                     var color = hsvColor(hue += 0.09);
                     color.r *= 6;
@@ -792,19 +790,11 @@
 
                 applyPointerInput();
 
-                if (prefersReducedMotion) {
-                    if (!pointers.size) {
-                        requestAnimationFrame(frame);
-                        return;
-                    }
-                    if (dt > 0) step(dt);
-                } else {
-                    if (dt > 0) step(dt);
-                    if (now - lastInteraction > 8000) {
-                        idleSplats(isMobile ? 3 : 5);
-                        lastInteraction = now;
-                    }
+                if (prefersReducedMotion && !pointers.size) {
+                    requestAnimationFrame(frame);
+                    return;
                 }
+                if (dt > 0) step(dt);
 
                 render();
 
@@ -822,7 +812,7 @@
             resizeCanvas();
             initFramebuffers();
             if (!prefersReducedMotion) {
-                idleSplats(isMobile ? 12 : 20);
+                initialSplats();
                 setTimeout(function () { hint.classList.add('faded'); }, 6000);
             } else {
                 hint.textContent = 'touch & drag to stir the fluid';
