@@ -25,7 +25,7 @@ export function Project24() {
         Touch and drag — a finger per swirl works too — to stir the fluid.
       </p>
       <p>
-        This project was created using AI-assisted development with <a href="https://mistral.ai" target="_blank" rel="noopener noreferrer">Vibe Code</a>.
+        This project was created using AI-assisted development with <a href="https://mistral.ai" target="_blank" rel="noopener noreferrer">Mistral Vibe Code</a>.
       </p>
     </ProjectPage>
   );

@@ -141,6 +141,7 @@
             var prefersReducedMotion = false;
             try {
                 prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                isMobile = isMobile || window.matchMedia('(pointer: coarse)').matches;
             } catch (e) { /* noop */ }
 
             var QUALITY_TIERS = [
@@ -507,11 +508,16 @@
                 return { width: min, height: max };
             }
 
-            function resizeDoubleFBO(target, w, h, internalFormat, format, type, filter) {
+            function resizeDoubleFBO(target, w, h, internalFormat, format, type, filter, valueScale) {
                 if (target.width === w && target.height === h) return target;
+                var resized = createFBO(w, h, internalFormat, format, type, filter);
+                gl.useProgram(clearProgram);
+                gl.uniform1i(clearUniforms.uTexture, target.read.attach(0));
+                gl.uniform1f(clearUniforms.value, valueScale);
+                blit(resized);
                 deleteFBO(target.read);
                 deleteFBO(target.write);
-                target.read = createFBO(w, h, internalFormat, format, type, filter);
+                target.read = resized;
                 target.write = createFBO(w, h, internalFormat, format, type, filter);
                 target.width = w;
                 target.height = h;
@@ -540,12 +546,12 @@
                 if (!dye) {
                     dye = createDoubleFBO(dyeRes.width, dyeRes.height, ext.formatRGBA.internalFormat, ext.formatRGBA.format, ext.halfFloatType, filter);
                 } else {
-                    dye = resizeDoubleFBO(dye, dyeRes.width, dyeRes.height, ext.formatRGBA.internalFormat, ext.formatRGBA.format, ext.halfFloatType, filter);
+                    dye = resizeDoubleFBO(dye, dyeRes.width, dyeRes.height, ext.formatRGBA.internalFormat, ext.formatRGBA.format, ext.halfFloatType, filter, 1);
                 }
                 if (!velocity) {
                     velocity = createDoubleFBO(simRes.width, simRes.height, ext.formatRG.internalFormat, ext.formatRG.format, ext.halfFloatType, filter);
                 } else {
-                    velocity = resizeDoubleFBO(velocity, simRes.width, simRes.height, ext.formatRG.internalFormat, ext.formatRG.format, ext.halfFloatType, filter);
+                    velocity = resizeDoubleFBO(velocity, simRes.width, simRes.height, ext.formatRG.internalFormat, ext.formatRG.format, ext.halfFloatType, filter, simRes.width / velocity.width);
                 }
                 divergence = createFBO(simRes.width, simRes.height, ext.formatR.internalFormat, ext.formatR.format, ext.halfFloatType, gl.NEAREST);
                 curl = createFBO(simRes.width, simRes.height, ext.formatR.internalFormat, ext.formatR.format, ext.halfFloatType, gl.NEAREST);
@@ -648,8 +654,8 @@
                 var pos = getPos(e);
                 var pointer = pointers.get(e.pointerId);
                 if (!pointer) return;
-                pointer.deltaX = pos.x - pointer.x;
-                pointer.deltaY = pos.y - pointer.y;
+                pointer.deltaX += pos.x - pointer.x;
+                pointer.deltaY += pos.y - pointer.y;
                 pointer.x = pos.x;
                 pointer.y = pos.y;
                 lastInteraction = performance.now();
@@ -764,11 +770,9 @@
             var lastTime = performance.now();
             var frameAccum = 0;
             var frameCount = 0;
-            var running = true;
 
             document.addEventListener('visibilitychange', function () {
-                running = !document.hidden;
-                if (running) lastTime = performance.now();
+                if (!document.hidden) lastTime = performance.now();
             });
 
             function adjustQuality(avgMs) {
@@ -794,6 +798,7 @@
                         requestAnimationFrame(frame);
                         return;
                     }
+                    if (dt > 0) step(dt);
                 } else {
                     if (dt > 0) step(dt);
                     if (now - lastInteraction > 8000) {
@@ -826,6 +831,9 @@
 
             canvas.addEventListener('webglcontextlost', function (e) {
                 e.preventDefault();
+            });
+            canvas.addEventListener('webglcontextrestored', function () {
+                location.reload();
             });
 
             requestAnimationFrame(function (t) {
