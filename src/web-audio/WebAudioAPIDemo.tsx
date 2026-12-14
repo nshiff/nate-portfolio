@@ -32,7 +32,9 @@ export function WebAudioAPIDemo() {
   const [playing, setPlaying] = useState(false);
   // The animation loop reads this, so it can follow Play / Stop without restarting.
   const playingRef = useRef(false);
-  playingRef.current = playing;
+  useEffect(() => {
+    playingRef.current = playing;
+  }, [playing]);
 
   useEffect(() => {
     const canvas = canvasRef.current!;

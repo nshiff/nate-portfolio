@@ -47,7 +47,7 @@ export function Layout() {
             </a>
           </div>
 
-          <div style={{ color: 'var(--text-secondary)', fontSize: '0.875rem' }}>
+          <div style={{ color: 'var(--text-secondary)', fontSize: '0.875rem' }} suppressHydrationWarning>
             &copy; {new Date().getFullYear()} Nate Shiff. All rights reserved.
           </div>
         </div>
