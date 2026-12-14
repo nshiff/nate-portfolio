@@ -37,6 +37,7 @@ export function ThemeToggle() {
         value={theme}
         onChange={(e) => setTheme(e.target.value as 'light' | 'dark' | 'system')}
         id="theme-toggle"
+        aria-label="Theme preference"
         style={{
           position: 'absolute',
           top: 0,

@@ -13,7 +13,7 @@ const SECTION_HEADING: React.CSSProperties = {
   fontSize: '2rem',
   marginTop: '2rem',
   marginBottom: '1.5rem',
-  borderBottom: '1px solid #333',
+  borderBottom: '1px solid var(--border-color)',
   paddingBottom: '0.5rem',
 };
 
@@ -46,7 +46,7 @@ export function Home() {
           <ProjectSection
             title="Featured"
             projects={featuredProjects}
-            headingStyle={{ borderBottomColor: 'rgb(51,51,51)', color: 'var(--text-primary)' }}
+            headingStyle={{ color: 'var(--text-primary)' }}
           />
           <ProjectSection title="Science" projects={projectsByCategory('Science')} />
           <ProjectSection title="Mathematics" projects={projectsByCategory('Mathematics')} />
