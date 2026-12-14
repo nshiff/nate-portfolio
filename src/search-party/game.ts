@@ -17,6 +17,8 @@ export type GameState = {
   scattered: Partial<Record<RoomId, ItemId>>;
   // Player-defined short names: alias -> command name, both uppercase.
   aliases: Record<string, string>;
+  // Bumped to ask the screen to replay its colour glitch.
+  glitches: number;
 };
 
 const FIRST_ROOM: RoomId = 'BEDROOM';
@@ -33,7 +35,7 @@ export function newGame(seed: number): GameState {
   const [drops, next] = pick(seed, DROP_ROOMS, SCATTERED.length);
   const scattered = Object.fromEntries(drops.map((room, i) => [room, SCATTERED[i]]));
   return enterRoom({
-    room: FIRST_ROOM, found: [], seed: next, portal: [], scattered, aliases: DEFAULT_ALIASES,
+    room: FIRST_ROOM, found: [], seed: next, portal: [], scattered, aliases: DEFAULT_ALIASES, glitches: 0,
   }, FIRST_ROOM).state;
 }
 

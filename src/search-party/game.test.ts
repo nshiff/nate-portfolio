@@ -134,12 +134,12 @@ describe('INTRO', () => {
 
 describe('respond', () => {
   it('lists the available commands for HELP, A-Z', () => {
-    expect(play('HELP').output).toBe('ABOUT\tALIAS\tHELP\tITEMS\tWALK');
+    expect(play('HELP').output).toBe('ABOUT\tALIAS\tDEMO\tHELP\tITEMS\tWALK');
   });
 
   it('matches command names case-insensitively and ignores surrounding space', () => {
-    expect(play('help').output).toBe('ABOUT\tALIAS\tHELP\tITEMS\tWALK');
-    expect(play('  Help  ').output).toBe('ABOUT\tALIAS\tHELP\tITEMS\tWALK');
+    expect(play('help').output).toBe('ABOUT\tALIAS\tDEMO\tHELP\tITEMS\tWALK');
+    expect(play('  Help  ').output).toBe('ABOUT\tALIAS\tDEMO\tHELP\tITEMS\tWALK');
   });
   it('reports an unknown command in caps, with the HELP tip', () => {
     expect(play('teleport forest').output).toBe(
@@ -256,9 +256,9 @@ describe('the WEIRDPORTAL', () => {
 
 describe('ALIAS', () => {
   it('prints usage and the current aliases, A-Z, when run bare', () => {
-    expect(play('alias').output).toBe('Usage: ALIAS short longversion\nALIAS W WALK');
+    expect(play('alias').output).toBe('Usage: ALIAS short longversion\nW WALK');
     expect(play('alias L ITEMS', 'alias').output).toBe(
-      'Usage: ALIAS short longversion\nALIAS L ITEMS\nALIAS W WALK',
+      'Usage: ALIAS short longversion\nL ITEMS\nW WALK',
     );
   });
 
@@ -285,12 +285,22 @@ describe('ALIAS', () => {
   });
 
   it('prints usage for the wrong number of words', () => {
-    expect(play('alias W').output).toBe('Usage: ALIAS short longversion\nALIAS W WALK');
-    expect(play('alias A B C').output).toBe('Usage: ALIAS short longversion\nALIAS W WALK');
+    expect(play('alias W').output).toBe('Usage: ALIAS short longversion\nW WALK');
+    expect(play('alias A B C').output).toBe('Usage: ALIAS short longversion\nW WALK');
   });
 
   it('reports an unaliased short name as unknown', () => {
     expect(play('x').output).toBe('Unknown command: X.\nRun HELP to list available commands.');
+  });
+});
+
+describe('DEMO', () => {
+  it('asks for the glitch again, printing nothing, each time', () => {
+    expect(START.glitches).toBe(0);
+    const { state, output } = play('demo');
+    expect(output).toBe('');
+    expect(state.glitches).toBe(1);
+    expect(playFrom(state, 'DEMO').state.glitches).toBe(2);
   });
 });
 

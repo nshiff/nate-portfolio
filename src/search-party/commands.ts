@@ -17,7 +17,7 @@ export const COMMANDS: Record<string, Command> = {
     run: (state, arg) => {
       const [short, long, ...extra] = arg.trim().toUpperCase().split(/\s+/).filter(Boolean);
       if (!short || !long || extra.length) {
-        const list = Object.entries(state.aliases).sort().map(([alias, command]) => `ALIAS ${alias} ${command}`);
+        const list = Object.entries(state.aliases).sort().map(([alias, command]) => `${alias} ${command}`);
         return { output: ['Usage: ALIAS short longversion', ...list].join('\n') };
       }
       if (Object.hasOwn(COMMANDS, short)) {
@@ -38,6 +38,9 @@ export const COMMANDS: Record<string, Command> = {
         'Search Party 2.0\n' +
         'A Zork-like game in React and TypeScript.',
     }),
+  },
+  DEMO: {
+    run: (state) => ({ output: '', state: { ...state, glitches: state.glitches + 1 } }),
   },
   HELP: {
     run: () => ({ output: Object.keys(COMMANDS).sort().join('\t') }),

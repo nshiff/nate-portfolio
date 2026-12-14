@@ -1,18 +1,18 @@
 import { useEffect, useState } from 'react';
 import { Terminal } from './Terminal';
 import type { TerminalTheme } from './Terminal';
-import { INTRO, currentTheme, newGame, respond } from './game';
+import { INTRO, START, currentTheme, newGame, respond } from './game';
 import { ZONES } from './zones';
 
-// Stepping through the WEIRDPORTAL flickers the terminal through other zones'
-// colours before it settles. Under three changes a second, to stay clear of
+// When the game opens, and on each DEMO, the terminal flickers through other zones' colours
+// before it settles. Under three changes a second, to stay clear of
 // flash-safety limits.
 const GLITCH_STEPS = 4;
 const GLITCH_MS = 350;
 
-/** A few zone themes in random order, never the WEIRDPORTAL's own. */
-function glitchThemes(): TerminalTheme[] {
-  const themes: TerminalTheme[] = Object.values(ZONES).filter((t) => t !== ZONES.WEIRDPORTAL);
+/** A few zone themes in random order, never the one it settles on. */
+function glitchThemes(settle: TerminalTheme): TerminalTheme[] {
+  const themes: TerminalTheme[] = Object.values(ZONES).filter((t) => t !== settle);
   for (let i = themes.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [themes[i], themes[j]] = [themes[j], themes[i]];
@@ -26,18 +26,18 @@ export function SearchParty2() {
   const [game, setGame] = useState(() => newGame(Math.floor(Math.random() * 2 ** 32)));
   const [glitch, setGlitch] = useState<TerminalTheme | null>(null);
 
-  // Runs in an effect, not during render, so the prerendered page matches the first render.
+  // On opening, then whenever DEMO bumps the count. Runs in an effect, not during render, so the prerendered page matches the first render.
   useEffect(() => {
-    if (game.room !== 'WEIRDPORTAL' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       return;
     }
-    const timers = glitchThemes().map((theme, i) => setTimeout(() => setGlitch(theme), i * GLITCH_MS));
+    const timers = glitchThemes(currentTheme(START)).map((theme, i) => setTimeout(() => setGlitch(theme), i * GLITCH_MS));
     timers.push(setTimeout(() => setGlitch(null), GLITCH_STEPS * GLITCH_MS));
     return () => {
       timers.forEach(clearTimeout);
       setGlitch(null);
     };
-  }, [game.room]);
+  }, [game.glitches]);
 
   function handleCommand(input: string) {
     const result = respond(game, input);
