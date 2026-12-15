@@ -120,7 +120,7 @@ function Boot({ onStart }: { onStart: (session: Session) => void }) {
 
   return (
     <div style={DEVICE}>
-      <Header title="Alien Caretaker" color={traits?.palette.body ?? C.accent} />
+      <Header title="Alien Caretaker 2.0" color={traits?.palette.body ?? C.accent} />
 
       {saved && traits ? (
         <Habitat seed={saved.pet.seed} palette={traits.palette} now={now}>
@@ -198,7 +198,7 @@ function Game({ initial, onMenu }: { initial: Session; onMenu: () => void }) {
 
   return (
     <div style={DEVICE}>
-      <Header title="Alien Caretaker" color={traits.palette.body}>
+      <Header title="Alien Caretaker 2.0" color={traits.palette.body}>
         <button
           className="ac2-btn"
           onClick={() => doAction({ type: 'pause' })}
