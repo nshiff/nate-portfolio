@@ -1,0 +1,82 @@
+---
+// No client directive, so these icons are plain SVG by the time they reach the browser.
+import { Monitor, Moon, Sun } from 'lucide-react';
+---
+
+<div class="theme-toggle" title="Change theme">
+  <span data-icon="light"><Sun size={20} /></span>
+  <span data-icon="dark"><Moon size={20} /></span>
+  <span data-icon="system"><Monitor size={20} /></span>
+
+  <select id="theme-toggle" aria-label="Theme preference">
+    <option value="light">&nbsp;&nbsp;Light&nbsp;&nbsp;</option>
+    <option value="dark">&nbsp;&nbsp;Dark&nbsp;&nbsp;</option>
+    <option value="system" selected>&nbsp;&nbsp;System&nbsp;&nbsp;</option>
+  </select>
+</div>
+
+<style>
+  .theme-toggle {
+    position: relative;
+    display: inline-flex;
+    padding: 0.5rem;
+    border-radius: 50%;
+    color: var(--text-primary);
+    transition: background-color 0.2s;
+  }
+
+  .theme-toggle:hover {
+    background-color: var(--surface-color);
+  }
+
+  [data-icon] {
+    display: none;
+  }
+
+  /* Layout.astro sets data-theme before first paint, so the right icon is there from the start */
+  :global([data-theme='light']) [data-icon='light'],
+  :global([data-theme='dark']) [data-icon='dark'],
+  :global([data-theme='system']) [data-icon='system'] {
+    display: flex;
+  }
+
+  /* Invisible, over the icon: the icon is what you see, the select is what you click */
+  select {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+    appearance: none;
+  }
+
+  option {
+    padding: 0.5rem 1rem;
+  }
+</style>
+
+<script>
+  const root = document.documentElement;
+  const select = document.querySelector<HTMLSelectElement>('#theme-toggle')!;
+  const systemDark = matchMedia('(prefers-color-scheme: dark)');
+
+  function apply(theme: string) {
+    root.dataset.theme = theme;
+    root.classList.remove('light', 'dark');
+    root.classList.add(theme === 'system' ? (systemDark.matches ? 'dark' : 'light') : theme);
+  }
+
+  select.value = root.dataset.theme ?? 'system';
+
+  select.addEventListener('change', () => {
+    apply(select.value);
+    try {
+      localStorage.setItem('portfolio-theme', select.value);
+    } catch {
+      // Storage blocked: the choice just won't outlive the page.
+    }
+  });
+
+  systemDark.addEventListener('change', () => apply(root.dataset.theme ?? 'system'));
+</script>

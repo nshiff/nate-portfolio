@@ -1,0 +1,107 @@
+---
+import { getCollection, render } from 'astro:content';
+import Demo from '../../components/Demo.astro';
+import Layout from '../../layouts/Layout.astro';
+
+export async function getStaticPaths() {
+  const projects = await getCollection('projects');
+  return projects.map((project) => ({ params: { id: project.id }, props: { project } }));
+}
+
+const { project } = Astro.props;
+const { title, heading, description, tags, source, iframe, demo, frame, frameClass } = project.data;
+const { Content } = await render(project);
+
+// Files are linked as blob/, folders as tree/
+const sourceUrl =
+  source && `https://github.com/nshiff/nate-portfolio/${/\.\w+$/.test(source) ? 'blob' : 'tree'}/main/${source}`;
+---
+
+<Layout title={`${title} — Nate Shiff`} description={description}>
+  <main>
+    <div class="container">
+      <a href="/" class="back">&larr; Back to Portfolio</a>
+
+      <div class:list={['frame', frameClass, { panel: iframe, 'default-size': iframe && !frameClass }]} style={frame}>
+        {iframe
+          ? <iframe src={iframe.src} title={iframe.title} style={{ background: iframe.background }} />
+          : <Demo name={demo} />}
+      </div>
+
+      <h1>{heading ?? title}</h1>
+
+      <div class="tags">
+        {tags.map((tag) => <span class="tag">{tag}</span>)}
+      </div>
+
+      <div class="write-up">
+        {sourceUrl && <p><a href={sourceUrl} target="_blank" rel="noopener noreferrer">Source code</a></p>}
+        <Content />
+      </div>
+    </div>
+  </main>
+</Layout>
+
+<style>
+  main {
+    padding: 2rem 0;
+  }
+
+  .back {
+    display: inline-block;
+    margin-bottom: 2rem;
+    color: var(--text-secondary);
+  }
+
+  .frame {
+    position: relative;
+    width: 100%;
+    border-radius: 12px;
+    margin-bottom: 3rem;
+    overflow: hidden;
+  }
+
+  .panel {
+    background: rgba(255, 255, 255, 0.05);
+  }
+
+  .default-size {
+    height: 60vh;
+    min-height: 400px;
+  }
+
+  iframe {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: none;
+  }
+
+  h1 {
+    font-size: 2.5rem;
+    margin-bottom: 1rem;
+  }
+
+  .tags {
+    display: flex;
+    gap: 1rem;
+    margin-bottom: 2rem;
+    flex-wrap: wrap;
+  }
+
+  .tag {
+    padding: 0.25rem 0.75rem;
+    background: rgba(6, 182, 212, 0.1);
+    color: var(--accent-color);
+    border-radius: 999px;
+    font-size: 0.875rem;
+  }
+
+  .write-up {
+    color: var(--text-secondary);
+    font-size: 1.125rem;
+    line-height: 1.8;
+    max-width: 800px;
+  }
+</style>

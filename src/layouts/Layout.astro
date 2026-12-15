@@ -1,0 +1,77 @@
+---
+import '../index.css';
+import ThemeToggle from '../components/ThemeToggle.astro';
+
+type Props = { title: string; description: string };
+const { title, description } = Astro.props;
+
+const url = new URL(Astro.url.pathname, Astro.site);
+
+const SOCIAL = [
+  { label: '𝕏', href: 'https://x.com/nateradetunes' },
+  { label: 'GitHub', href: 'https://github.com/nshiff' },
+  { label: 'LinkedIn', href: 'https://www.linkedin.com/in/nate-shiff/' },
+];
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={url} />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content={url} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <script is:inline>
+      // Apply the saved or system theme before first paint, so pages don't flash light.
+      (function () {
+        var saved = null;
+        try {
+          saved = localStorage.getItem('portfolio-theme');
+        } catch (e) {}
+        var theme = saved === 'light' || saved === 'dark' ? saved : 'system';
+        var dark = theme === 'dark' || (theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.dataset.theme = theme;
+        document.documentElement.classList.add(dark ? 'dark' : 'light');
+      })();
+    </script>
+    <script is:inline defer src="https://cloud.umami.is/script.js" data-website-id="16eddb66-15b9-4207-9d3d-1abf99727001"></script>
+  </head>
+
+  <body>
+    <!-- body is a flex column; this wrapper keeps the page in normal flow -->
+    <div>
+      <header style={{ padding: '1.5rem 0', borderBottom: '1px solid var(--border-color)' }}>
+        <div class="container" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
+          <a href="/" style={{ fontSize: '1.5rem', fontWeight: 'bold', textDecoration: 'none' }} class="text-gradient">Nate's Portfolio</a>
+          <nav style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
+            <ThemeToggle />
+          </nav>
+        </div>
+      </header>
+
+      <slot />
+
+      <footer id="contact" style={{ padding: '3rem 0', borderTop: '1px solid var(--border-color)', textAlign: 'center' }}>
+        <div class="container">
+          <h2>Let's Connect</h2>
+
+          <div style={{ display: 'flex', justifyContent: 'center', gap: '1.5rem', marginBottom: '3rem' }}>
+            {SOCIAL.map(({ label, href }) => (
+              <a href={href} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--text-secondary)', fontSize: '1.125rem', fontWeight: '500' }}>{label}</a>
+            ))}
+          </div>
+
+          <div style={{ color: 'var(--text-secondary)', fontSize: '0.875rem' }}>
+            &copy; {new Date().getFullYear()} Nate Shiff. All rights reserved.
+          </div>
+        </div>
+      </footer>
+    </div>
+  </body>
+</html>
