@@ -891,8 +891,11 @@
         // Re-renders the entire UI from current state. Called after every state mutation.
         function render() {
             const mood = getMood(state);
-            document.getElementById('petSvg').innerHTML = renderPet(traits, mood);
-            triggerAnim(state.sleeping ? 'sleeping' : null);
+            const petSvg = document.getElementById('petSvg');
+            petSvg.innerHTML = renderPet(traits, mood);
+            if (petSvg.classList.contains('sleeping') !== state.sleeping) {
+                triggerAnim(state.sleeping ? 'sleeping' : null);
+            }
             setZzz(state.sleeping);
 
             const h = Math.round(state.hunger);
