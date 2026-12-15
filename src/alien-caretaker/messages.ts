@@ -3,7 +3,7 @@
 
 import type { Mood } from './game';
 
-export type MessageKind = Mood | 'fed' | 'loved' | 'hated' | 'played' | 'woke' | 'bonded';
+export type MessageKind = Mood | 'fed' | 'loved' | 'hated' | 'played' | 'dozed' | 'woke' | 'bonded';
 
 export const MESSAGES: Record<MessageKind, readonly string[]> = {
   happy: [
@@ -54,6 +54,11 @@ export const MESSAGES: Record<MessageKind, readonly string[]> = {
     '{name} bounces with delight!',
     'That was fun, {name} signals.',
     '{name} is energized!',
+  ],
+  dozed: [
+    '{name} yawns, curls up, and drifts off.',
+    'With nothing going on, {name} dozes off.',
+    '{name} nods off mid-blink.',
   ],
   woke: [
     '{name} stirs and blinks awake.',

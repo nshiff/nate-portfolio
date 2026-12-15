@@ -53,7 +53,7 @@ export function update(s: Session, e: Event): Session {
       // While paused, the tick stands still, as the care cooldown does.
       if (s.pet.paused) return { ...s, pet: advance(s.pet, e.now), now: e.now, tickAt: s.tickAt + (e.now - s.now) };
       const pet = advance(s.pet, e.now);
-      if (s.pet.sleeping && !pet.sleeping) return reply(s, pet, e.now, say(pet, 'woke', e.roll));
+      if (s.pet.sleeping !== pet.sleeping) return reply(s, pet, e.now, say(pet, pet.sleeping ? 'dozed' : 'woke', e.roll));
       if (bonded(s.pet, pet)) return reply(s, pet, e.now, say(pet, 'bonded', e.roll));
       if (e.now - s.tickAt >= TICK_MS) return reply(s, pet, e.now, say(pet, mood(pet), e.roll), true);
       return { ...s, pet, now: e.now };

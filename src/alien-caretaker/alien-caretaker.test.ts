@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   TICK_MS, CONTENT_BOND, FOOD_EFFECTS, FOOD_IDS, HAPPINESS_DECAY, HUNGER_DECAY, PLAY_HAPPINESS, PLAY_HUNGER,
-  WAKE_AT, act, advance, canCare, mood, newPet, parsePet, reaction, tastes,
+  IDLE_SLEEP_MIN, WAKE_AT, act, advance, canCare, mood, newPet, parsePet, reaction, tastes,
 } from './game';
 import type { Action, FoodId, Pet } from './game';
 import { MESSAGES, message } from './messages';
@@ -47,10 +47,31 @@ describe('game', () => {
     expect(later.updatedAt).toBe(T0 + 2 * MIN);
   });
 
-  it('clamps at zero after a long absence', () => {
-    const later = advance(pet(), T0 + 24 * 60 * MIN);
-    expect([later.hunger, later.happiness]).toEqual([0, 0]);
-    expect(mood(later)).toBe('critical');
+  it('dozes off after IDLE_SLEEP_MIN without a button press', () => {
+    expect(advance(pet(), T0 + (IDLE_SLEEP_MIN - 0.1) * MIN).sleeping).toBe(false);
+    const dozed = advance(pet(), T0 + (IDLE_SLEEP_MIN + 0.1) * MIN);
+    expect(dozed.sleeping).toBe(true);
+    // It ran down only for the idle stretch, then started recovering.
+    expect(dozed.hunger).toBeCloseTo(80 - HUNGER_DECAY * IDLE_SLEEP_MIN + 0.1 * 2.25);
+  });
+
+  it('any button press keeps it up for another idle stretch', () => {
+    const late = T0 + (IDLE_SLEEP_MIN - 1) * MIN;
+    for (const action of [feed(neutral), PLAY]) {
+      const tended = act(pet({ hunger: 40, happiness: 40 }), action, late);
+      expect(advance(tended, late + (IDLE_SLEEP_MIN - 0.1) * MIN).sleeping).toBe(false);
+    }
+    // Waking it by hand counts too, even when it's run down.
+    const woken = act(pet({ sleeping: true, hunger: 10, happiness: 10 }), SLEEP, T0);
+    expect(woken.sleeping).toBe(false);
+    expect(advance(woken, T0 + (IDLE_SLEEP_MIN - 0.1) * MIN).sleeping).toBe(false);
+  });
+
+  it('naps on and off through a long absence instead of running out', () => {
+    for (let hour = 1; hour <= 48; hour += 0.25) {
+      const later = advance(pet(), T0 + hour * 60 * MIN);
+      expect(Math.min(later.hunger, later.happiness), `after ${hour} hours`).toBeGreaterThan(80);
+    }
   });
 
   it('stands still while paused', () => {
@@ -89,9 +110,9 @@ describe('game', () => {
     expect(dozing.happiness).toBeGreaterThan(90);
 
     // Hunger is the slower to recover (2.25/min): 5 points takes 2⅔ minutes.
-    const woken = advance(asleep, T0 + 10 * MIN);
+    const woken = advance(asleep, T0 + 5 * MIN);
     expect(woken.sleeping).toBe(false);
-    const awakeFor = 10 - (WAKE_AT - 90) / 2.25;
+    const awakeFor = 5 - (WAKE_AT - 90) / 2.25;
     expect(woken.hunger).toBeCloseTo(WAKE_AT - HUNGER_DECAY * awakeFor);
   });
 
@@ -106,7 +127,7 @@ describe('game', () => {
 
   it('reads saves from before bond and tastes, starting those fresh', () => {
     const old = { seed: 5, hunger: 70, happiness: 60, sleeping: false, paused: false, updatedAt: T0, lastCareAt: 0 };
-    expect(parsePet(JSON.stringify(old))).toEqual({ ...old, bond: 0, born: T0, tried: [] });
+    expect(parsePet(JSON.stringify(old))).toEqual({ ...old, bond: 0, born: T0, activeAt: T0, tried: [] });
   });
 });
 
@@ -141,13 +162,15 @@ describe('bond', () => {
 
   it('is never lost, even to a hated food', () => {
     expect(act(pet({ bond: 30, hunger: 95 }), feed(hates), T0).bond).toBe(30);
-    expect(advance(pet({ bond: 30 }), T0 + 24 * 60 * MIN).bond).toBeGreaterThanOrEqual(30);
+    expect(advance(pet({ bond: 30, hunger: 10, happiness: 10 }), T0 + 24 * 60 * MIN).bond).toBeGreaterThanOrEqual(30);
   });
 
   it('grows slowly while the pet is content, and only then', () => {
-    // 80/50 stays content (both at 35+) for (50 - 35) / 2.4 = 6.25 minutes.
     expect(advance(pet(), T0 + 2 * MIN).bond).toBeCloseTo(2 * CONTENT_BOND);
-    expect(advance(pet(), T0 + 60 * MIN).bond).toBeCloseTo(6.25 * CONTENT_BOND);
+    // 80/30 is sad (happiness under 35) the whole time it's awake.
+    expect(advance(pet({ happiness: 30 }), T0 + 2 * MIN).bond).toBe(0);
+    // None accrues asleep.
+    expect(advance(pet({ sleeping: true, hunger: 10, happiness: 10 }), T0 + 10 * MIN).bond).toBe(0);
   });
 });
 
@@ -209,9 +232,16 @@ describe('session', () => {
 
   it('announces waking up', () => {
     const asleep = update(start, { type: 'act', action: SLEEP, now: T0, roll: 0 });
-    const woke = update(asleep, { type: 'tick', now: T0 + 60 * MIN, roll: 0 });
+    // 80/50 recovers to 95/95 in 10 minutes.
+    const woke = update(asleep, { type: 'tick', now: T0 + 11 * MIN, roll: 0 });
     expect(woke.pet.sleeping).toBe(false);
     expect(woke.message).toBe(message('woke', name, 0));
+  });
+
+  it('announces dozing off', () => {
+    const dozed = update(start, { type: 'tick', now: T0 + (IDLE_SLEEP_MIN + 0.1) * MIN, roll: 0 });
+    expect(dozed.pet.sleeping).toBe(true);
+    expect(dozed.message).toBe(message('dozed', name, 0));
   });
 
   it('fills the bar exactly as Feed and Play come back', () => {
@@ -233,6 +263,7 @@ describe('session', () => {
     session = update(session, { type: 'tick', now: T0 + 2000, roll: 0 });
     session = update(session, { type: 'act', action: PAUSE, now: T0 + 2000, roll: 0 });
     session = update(session, { type: 'tick', now: T0 + 60_000, roll: 0 });
+    expect(session.pet.sleeping).toBe(false);
     expect(session.now - session.tickAt).toBe(2000);
     expect(session.message).toBe(message('fed', name, 0));
     session = update(session, { type: 'act', action: PAUSE, now: T0 + 60_250, roll: 0 });
