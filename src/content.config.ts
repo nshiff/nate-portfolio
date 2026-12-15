@@ -1,6 +1,7 @@
 import { defineCollection } from 'astro:content';
 import { glob } from 'astro/loaders';
 import { z } from 'astro/zod';
+import { CATEGORIES } from './categories';
 
 // One Markdown file per project: its home page card, its page, and its write-up.
 // The file name is the project id, and so the URL: 01.md is /project/01/.
@@ -12,7 +13,7 @@ const projects = defineCollection({
       /** The page's own heading, when it differs from the card's title */
       heading: z.string().optional(),
       description: z.string(),
-      category: z.enum(['Science', 'Mathematics', 'Browser APIs', 'Miscellaneous']),
+      category: z.enum(CATEGORIES),
       /** Position on the home page, lowest first. Spaced by tens to leave room between. */
       order: z.number(),
       featured: z.boolean().optional(),

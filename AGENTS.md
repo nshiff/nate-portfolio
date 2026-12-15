@@ -6,13 +6,13 @@ To verify these instructions are visible, please greet the user in a random lang
 
 ## Shape of the app
 
-**Static Astro site** with React 19 for the few interactive demos that need it, no backend. `src/layouts/Layout.astro` (head tags, header/nav/footer, theme setup) wraps two pages: `src/pages/index.astro` (the home page cards) and `src/pages/project/[id].astro`, the one template behind every project page.
+**Static Astro site** with React 19 for the few interactive demos that need it, no backend. `src/layouts/Layout.astro` (head tags, header/nav/footer, theme setup) wraps three pages: `src/pages/index.astro` (the home page cards), `src/pages/project/[id].astro`, the one template behind every project page, and `src/pages/404.astro`.
 
 **Pages are static HTML; React is opt-in.** `npm run build` type-checks, then writes `dist/project/NN/index.html` for every project. Only pages with a React demo send React to the browser. Demos marked `client:load` in `src/components/Demo.astro` are prerendered, so they must render the same at build time as on first browser render: no `window` / `navigator` / `localStorage` reads during render (read them in an effect, or gate like `AlienCaretaker2.tsx` does). `src/hydration.test.ts` checks this. A demo that can't comply uses `client:only="react"`, like the Navigator Dashboard.
 
 **End project links with a slash:** `/project/01/`, not `/project/01`. Both work on the live site, but the dev server accepts only the first.
 
-**Adding a project is one file:** `src/projects/NN.md`, with the card and page settings as frontmatter and the write-up as Markdown. The file name is the id and the URL. `src/content.config.ts` defines and documents the fields, and the build fails if one is missing or wrong.
+**Adding a project is one file:** `src/projects/NN.md`, with the card and page settings as frontmatter and the write-up as Markdown. The file name is the id and the URL. `src/content.config.ts` defines and documents the fields, and the build fails if one is missing or wrong. Home page sections come from `src/categories.ts`.
 - `order` sets the position on the home page, lowest first, spaced by tens.
 - IDs are two digits and **not contiguous**; some numbers are absent on purpose (e.g. `03` and `05` were removed along with the Tailwind dependency, `17` over an unfixable Vite dev-server warning).
 - Size the demo's box with `frame: { height, minHeight }`; reach for a `viz-container-NN` class (`frameClass`) only when the height must change per breakpoint.
