@@ -63,6 +63,7 @@
 
         let targetFPS = 30;
         let lastUpdateTime = 0;
+        let lastTouch = null;
 
         function IX(x, y) {
             x = constrain(x, 0, N - 1);
@@ -237,10 +238,16 @@
             background(5);
 
             // Use mouse or touch coordinates
-            let inputX = (touches.length > 0) ? touches[0].x : mouseX;
-            let inputY = (touches.length > 0) ? touches[0].y : mouseY;
-            let pInputX = (touches.length > 0) ? inputX : pmouseX;
-            let pInputY = (touches.length > 0) ? inputY : pmouseY;
+            let touch = touches[0];
+            let inputX = touch ? touch.x : mouseX;
+            let inputY = touch ? touch.y : mouseY;
+
+            // p5 keeps no previous position for touches. A finger that just landed has none,
+            // so it starts still instead of flinging the fluid from where the last one was.
+            let pTouch = (touch && lastTouch && lastTouch.id === touch.id) ? lastTouch : touch;
+            let pInputX = touch ? pTouch.x : pmouseX;
+            let pInputY = touch ? pTouch.y : pmouseY;
+            lastTouch = touch ? { id: touch.id, x: touch.x, y: touch.y } : null;
 
             // Simulation grid coordinates
             let cx = floor((inputX - offsetX) / scale);
