@@ -1,12 +1,15 @@
 import { useEffect, useReducer, useRef, useState, useSyncExternalStore } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { Alien } from './Alien';
+import { ActionButton, BigButton } from './Buttons';
+import { together } from './format';
 import { FOODS, TICK_MS, advance, canCare, mood, newPet, parsePet, reaction } from './game';
 import type { Action, Pet } from './game';
 import { Habitat } from './Habitat';
 import { message } from './messages';
 import { startSession, update } from './session';
 import type { Session } from './session';
+import { C, MONO } from './styles';
 import { generateTraits } from './traits';
 
 const STORAGE_KEY = 'alien-caretaker-2';
@@ -14,23 +17,6 @@ const STORAGE_KEY = 'alien-caretaker-2';
 const FRAME_MS = 250;
 /** How often the save catches up between actions. */
 const SAVE_MS = 30_000;
-
-// The device keeps its own dark palette, whatever the site's theme.
-const C = {
-  bg: '#0d0d14',
-  surface: '#16161f',
-  surface2: '#1e1e2a',
-  border: 'rgba(255, 255, 255, 0.08)',
-  text: '#f0f0f8',
-  muted: '#a8a8c0',
-  accent: '#a78bfa',
-  green: '#34d399',
-  yellow: '#fbbf24',
-  red: '#f87171',
-  pink: '#f472b6',
-};
-
-const MONO: CSSProperties = { fontFamily: 'var(--font-mono)' };
 
 const STAGE: CSSProperties = {
   background: C.bg,
@@ -112,15 +98,6 @@ function Device() {
   return session
     ? <Game key={`${session.pet.seed}-${session.pet.born}`} initial={session} onMenu={() => setSession(null)} />
     : <Boot onStart={setSession} />;
-}
-
-/** "3 days", "5 hr", "12 min": how long you've had the pet. */
-function together(ms: number) {
-  const min = Math.floor(ms / 60_000);
-  if (min < 60) return `${min} min`;
-  if (min < 24 * 60) return `${Math.floor(min / 60)} hr`;
-  const days = Math.floor(min / (24 * 60));
-  return `${days} day${days === 1 ? '' : 's'}`;
 }
 
 function Boot({ onStart }: { onStart: (session: Session) => void }) {
@@ -355,77 +332,5 @@ function Stat({ label, value, color }: { label: string; value: number; color?: s
         {color ? v : `${v}%`}
       </span>
     </div>
-  );
-}
-
-const BADGES = {
-  loves: { mark: '♥', color: C.pink, says: 'loves it' },
-  hates: { mark: '✕', color: C.red, says: 'hates it' },
-  neutral: { mark: '·', color: C.muted, says: "doesn't mind it" },
-};
-
-function ActionButton({ icon, label, badge, disabled, onClick }: {
-  icon: ReactNode;
-  label: string;
-  /** For a food already tried: what the pet thought of it. */
-  badge?: keyof typeof BADGES;
-  disabled: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      className="ac2-btn ac2-action"
-      disabled={disabled}
-      onClick={onClick}
-      aria-label={badge ? `${label}, ${BADGES[badge].says}` : undefined}
-      style={{
-        position: 'relative',
-        minHeight: '64px',
-        background: C.surface2,
-        border: `1px solid ${C.border}`,
-        borderRadius: '12px',
-        padding: '0.7rem 0.25rem',
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: '4px',
-        color: C.text,
-        cursor: disabled ? 'not-allowed' : 'pointer',
-        opacity: disabled ? 0.35 : 1,
-      }}
-    >
-      {badge && (
-        <span aria-hidden="true" style={{ position: 'absolute', top: '4px', right: '7px', fontSize: '12px', color: BADGES[badge].color }}>
-          {BADGES[badge].mark}
-        </span>
-      )}
-      <span style={{ fontSize: '20px', lineHeight: 1 }} aria-hidden="true">{icon}</span>
-      <span style={{ fontSize: '12px', fontWeight: 600, color: C.muted, lineHeight: 1.1, textAlign: 'center' }}>{label}</span>
-    </button>
-  );
-}
-
-function BigButton({ label, onClick, color }: { label: string; onClick: () => void; color?: string }) {
-  return (
-    <button
-      className="ac2-btn ac2-action"
-      onClick={onClick}
-      style={{
-        ...MONO,
-        minHeight: '52px',
-        background: C.surface2,
-        border: `1px solid ${color ?? C.border}`,
-        borderRadius: '12px',
-        color: color ?? C.text,
-        fontSize: '14px',
-        fontWeight: 700,
-        letterSpacing: '0.08em',
-        textTransform: 'uppercase',
-        cursor: 'pointer',
-      }}
-    >
-      {label}
-    </button>
   );
 }

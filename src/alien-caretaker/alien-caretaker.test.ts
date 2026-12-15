@@ -4,6 +4,7 @@ import {
   IDLE_SLEEP_MIN, WAKE_AT, act, advance, canCare, mood, newPet, parsePet, reaction, tastes,
 } from './game';
 import type { Action, FoodId, Pet } from './game';
+import { together } from './format';
 import { MESSAGES, message } from './messages';
 import { startSession, update } from './session';
 import { generateTraits } from './traits';
@@ -183,6 +184,18 @@ describe('moods', () => {
     [{ hunger: 10, happiness: 80, sleeping: true }, 'sleeping'],
   ] as const)('%o is %s', (stats, expected) => {
     expect(mood(pet(stats))).toBe(expected);
+  });
+});
+
+describe('format', () => {
+  it('says how long you have been together in whole units', () => {
+    const HR = 60 * MIN;
+    const DAY = 24 * HR;
+    expect(together(59.9 * MIN)).toBe('59 min');
+    expect(together(HR)).toBe('1 hr');
+    expect(together(DAY - 1)).toBe('23 hr');
+    expect(together(DAY)).toBe('1 day');
+    expect(together(3.5 * DAY)).toBe('3 days');
   });
 });
 
