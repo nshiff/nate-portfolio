@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <link rel="icon" href="data:,">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vowel Playground</title>
+    <style>
+        :root {
+            --panel: #262c31;
+            --well: #15191c;
+            --line: #46505a;
+            --text: #e6e9ea;
+            --muted: #9aa5ad;
+            --card: #ecdcb4;
+            --card-ink: #3b3324;
+            --signal: #ff6b4a;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 14px;
+            background: var(--panel);
+            color: var(--text);
+            font: 15px/1.4 system-ui, sans-serif;
+        }
+
+        body>* {
+            width: 100%;
+            max-width: 560px;
+        }
+
+        #pad {
+            display: block;
+            height: auto;
+            aspect-ratio: 400 / 330;
+            max-height: 62vh;
+            background: var(--well);
+            border-radius: 10px;
+            touch-action: none;
+            cursor: crosshair;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        #pad:focus-visible,
+        button:focus-visible,
+        input:focus-visible {
+            outline: 2px solid var(--signal);
+            outline-offset: 2px;
+        }
+
+        .mouth {
+            fill: #20272c;
+            stroke: var(--line);
+        }
+
+        .axis {
+            fill: var(--muted);
+            font-size: 11px;
+        }
+
+        .vowel {
+            fill: var(--text);
+            font-size: 15px;
+            font-weight: 600;
+            text-anchor: middle;
+        }
+
+        .vowel.near {
+            fill: var(--signal);
+        }
+
+        #dot {
+            fill: var(--signal);
+            opacity: 0.35;
+        }
+
+        #dot.on {
+            opacity: 1;
+        }
+
+        /* A punch card, the corner cut off, printed with the line being sung */
+        #card {
+            margin: 0;
+            min-height: 70px;
+            padding: 12px 16px 12px 26px;
+            display: flex;
+            align-items: center;
+            background: var(--card);
+            color: var(--card-ink);
+            clip-path: polygon(18px 0, 100% 0, 100% 100%, 0 100%, 0 18px);
+            font: 600 15px/1.5 ui-monospace, Menlo, Consolas, monospace;
+        }
+
+        #card .now {
+            background: var(--card-ink);
+            color: var(--card);
+            box-shadow: 0 0 0 2px var(--card-ink);
+        }
+
+        .controls {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 4px 16px;
+        }
+
+        button {
+            min-height: 44px;
+            flex: 1 0 168px;
+            padding: 0 18px;
+            border: 0;
+            border-radius: 6px;
+            background: var(--signal);
+            color: #24100a;
+            font: inherit;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        label {
+            flex: 1 1 140px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            color: var(--muted);
+        }
+
+        input {
+            flex: 1;
+            min-width: 0;
+            height: 44px;
+            accent-color: var(--signal);
+        }
+    </style>
+</head>
+
+<body>
+    <svg id="pad" viewBox="0 0 400 330" tabindex="0" role="application"
+        aria-label="Vowel map. Press and drag to sing, or hold the arrow keys.">
+        <path class="mouth" d="M14 34 H386 V302 H112 Z" />
+        <text class="axis" x="14" y="22">tongue forward</text>
+        <text class="axis" x="386" y="22" text-anchor="end">tongue back</text>
+        <text class="axis" x="14" y="302">mouth open ↓</text>
+        <g id="labels"></g>
+        <circle id="dot" r="11" />
+    </svg>
+
+    <p id="card"></p>
+
+    <div class="controls">
+        <button id="sing" type="button">Sing “Clementine”</button>
+        <label>Pitch <input id="pitch" type="range" min="-7" max="12" value="0"></label>
+    </div>
+
+    <script>
+        // A voice is a buzz (the vocal cords) shaped by resonances (the mouth). The first two
+        // resonances, F1 and F2, are enough to tell vowels apart, so they are the map's axes.
+
+        // Average F1, F2, F3 in Hz for adult male American speakers: Peterson & Barney, 1952
+        const VOWELS = {
+            ee: [270, 2290, 3010],
+            ih: [390, 1990, 2550],
+            eh: [530, 1840, 2480],
+            ae: [660, 1720, 2410],
+            ah: [730, 1090, 2440],
+            aw: [570, 840, 2410],
+            uu: [440, 1020, 2240],
+            oo: [300, 870, 2240],
+            uh: [640, 1190, 2390],
+            er: [490, 1350, 1690],
+        };
+        const LABELS = {
+            ee: 'beet', ih: 'bit', eh: 'bet', ae: 'bat', ah: 'bot',
+            aw: 'bought', uu: 'book', oo: 'boot', uh: 'but', er: 'bird',
+        };
+
+        // Each consonant is a list of moments: [seconds, resonances (null = the vowel's own),
+        // voice, breath through the mouth, hiss, hiss Hz]
+        const CONSONANTS = {
+            d: [[0.05, [250, 1700, 2600], 0.08, 0, 0, 4000], [0.015, [300, 1700, 2600], 0.2, 0, 0.35, 4000]],
+            g: [[0.05, [250, 1900, 2200], 0.08, 0, 0, 2000], [0.02, [300, 1900, 2200], 0.2, 0, 0.35, 2000]],
+            b: [[0.05, [220, 900, 2200], 0.08, 0, 0, 900], [0.01, [280, 900, 2200], 0.2, 0, 0.2, 900]],
+            t: [[0.06, [350, 1700, 2600], 0, 0, 0, 4500], [0.03, [350, 1700, 2600], 0, 0.1, 0.5, 4500]],
+            k: [[0.06, [350, 1800, 2300], 0, 0, 0, 1900], [0.04, [350, 1800, 2300], 0, 0.2, 0.5, 1900]],
+            p: [[0.06, [350, 900, 2200], 0, 0, 0, 900], [0.03, [350, 900, 2200], 0, 0.2, 0.3, 900]],
+            s: [[0.12, [350, 1700, 2600], 0, 0, 0.45, 6000]],
+            z: [[0.09, [300, 1700, 2600], 0.3, 0, 0.25, 6000]],
+            sh: [[0.12, [350, 1800, 2500], 0, 0, 0.5, 2900]],
+            j: [[0.04, [250, 1800, 2500], 0.08, 0, 0, 2900], [0.05, [300, 1800, 2500], 0.2, 0, 0.4, 2900]],
+            f: [[0.1, [350, 1000, 2200], 0, 0, 0.14, 5000]],
+            v: [[0.07, [280, 1000, 2200], 0.35, 0, 0.06, 5000]],
+            th: [[0.05, [280, 1300, 2500], 0.35, 0, 0.04, 5000]],
+            h: [[0.08, null, 0, 0.5, 0, 2000]],
+            m: [[0.08, [250, 1000, 2200], 0.4, 0, 0, 2000]],
+            n: [[0.08, [250, 1600, 2600], 0.4, 0, 0, 2000]],
+            ng: [[0.08, [250, 2000, 2300], 0.4, 0, 0, 2000]],
+            l: [[0.07, [350, 1050, 2800], 0.6, 0, 0, 2000]],
+            r: [[0.08, [350, 1100, 1500], 0.6, 0, 0, 2000]],
+            w: [[0.07, [300, 650, 2200], 0.55, 0, 0, 2000]],
+            y: [[0.07, [270, 2250, 3000], 0.6, 0, 0, 2000]],
+        };
+
+        // "Oh My Darling, Clementine" (1884): first verse and chorus, both on the same tune.
+        // Each syllable: text, semitones from the key note, beats, consonants, vowels, consonants.
+        // Text ending in "-" joins the next syllable; a 7th value is silent beats at the end.
+        const SONG = [
+            [
+                ['In', 0, 0.5, '', 'ih', 'n'], ['a', 0, 0.5, '', 'uh', ''],
+                ['cav-', 0, 1, 'k', 'ae', 'v'], ['ern,', -5, 1, '', 'er', 'n'],
+                ['in', 4, 0.5, '', 'ih', 'n'], ['a', 4, 0.5, '', 'uh', ''],
+                ['can-', 4, 1, 'k', 'ae', 'n'], ['yon,', 0, 1, 'y', 'uh', 'n'],
+                ['ex-', 0, 0.5, '', 'eh', 'k s'], ['ca-', 4, 0.5, 'k', 'uh', ''],
+                ['vat-', 7, 1.5, 'v', 'eh ih', ''], ['ing', 7, 0.5, 't', 'ih', 'ng'],
+                ['for', 5, 0.5, 'f', 'aw er', ''], ['a', 4, 0.5, '', 'uh', ''],
+                ['mine,', 2, 2, 'm', 'ah ih', 'n', 0.3],
+            ],
+            [
+                ['dwelt', 2, 0.5, 'd w', 'eh', 'l t'], ['a', 4, 0.5, '', 'uh', ''],
+                ['min-', 5, 1, 'm', 'ah ih', 'n'], ['er,', 5, 1, '', 'er', ''],
+                ['for-', 4, 0.5, 'f', 'aw er', ''], ['ty-', 2, 0.5, 't', 'ee', ''],
+                ['nin-', 4, 1, 'n', 'ah ih', 'n'], ['er,', 0, 1, '', 'er', ''],
+                ['and', 0, 0.5, '', 'ae', 'n'], ['his', 4, 0.5, 'h', 'ih', 'z'],
+                ['daugh-', 2, 1.5, 'd', 'aw', ''], ['ter', -5, 0.5, 't', 'er', ''],
+                ['Clem-', -1, 0.5, 'k l', 'eh', 'm'], ['en-', 2, 0.5, '', 'eh', 'n'],
+                ['tine.', 0, 2, 't', 'ah ih', 'n', 0.3],
+            ],
+            [
+                ['Oh', 0, 0.5, '', 'aw uu', ''], ['my', 0, 0.5, 'm', 'ah ih', ''],
+                ['dar-', 0, 1, 'd', 'ah er', ''], ['ling,', -5, 1, 'l', 'ih', 'ng'],
+                ['oh', 4, 0.5, '', 'aw uu', ''], ['my', 4, 0.5, 'm', 'ah ih', ''],
+                ['dar-', 4, 1, 'd', 'ah er', ''], ['ling,', 0, 1, 'l', 'ih', 'ng'],
+                ['oh', 0, 0.5, '', 'aw uu', ''], ['my', 4, 0.5, 'm', 'ah ih', ''],
+                ['dar-', 7, 1.5, 'd', 'ah er', ''], ['ling', 7, 0.5, 'l', 'ih', 'ng'],
+                ['Clem-', 5, 0.5, 'k l', 'eh', 'm'], ['en-', 4, 0.5, '', 'eh', 'n'],
+                ['tine,', 2, 2, 't', 'ah ih', 'n', 0.3],
+            ],
+            [
+                ['you', 2, 0.5, 'y', 'oo', ''], ['are', 4, 0.5, '', 'ah er', ''],
+                ['lost', 5, 1, 'l', 'aw', 's t'], ['and', 5, 1, '', 'ae', 'n'],
+                ['gone', 4, 0.5, 'g', 'aw', 'n'], ['for-', 2, 0.5, 'f', 'er', ''],
+                ['ev-', 4, 1, '', 'eh', 'v'], ['er,', 0, 1, '', 'er', ''],
+                ['dread-', 0, 0.5, 'd r', 'eh', 'd'], ['ful', 4, 0.5, 'f', 'uu', 'l'],
+                ['sor-', 2, 1.5, 's', 'aw', 'r'], ['ry,', -5, 0.5, '', 'ee', ''],
+                ['Clem-', -1, 0.5, 'k l', 'eh', 'm'], ['en-', 2, 0.5, '', 'eh', 'n'],
+                ['tine.', 0, 3, 't', 'ah ih', 'n', 0.5],
+            ],
+        ];
+        const BEAT = 60 / 104;
+        const KEY_HZ = 196; // G3
+        const BANDWIDTHS = [70, 100, 160, 250, 300];
+        const FIXED_FORMANTS = [3500, 4500];
+
+        // ---------- The voice ----------
+
+        // A lowpass filter with a resonant peak passes low frequencies unchanged, so five in a row
+        // give each vowel its natural balance. Web Audio takes this filter's Q in decibels.
+        const peakDb = (hz, i) => 20 * Math.log10(hz / BANDWIDTHS[i]);
+
+        function createVoice(ctx, out) {
+            const gain = (value, to) => {
+                const node = new GainNode(ctx, { gain: value });
+                node.connect(to);
+                return node;
+            };
+            const noiseBuffer = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+            noiseBuffer.getChannelData(0).forEach((_, i, samples) => { samples[i] = Math.random() * 2 - 1; });
+
+            const formants = [...VOWELS.uh, ...FIXED_FORMANTS].map((hz, i) =>
+                new BiquadFilterNode(ctx, { type: 'lowpass', frequency: hz, Q: peakDb(hz, i) }));
+            formants.reduce((a, b) => a.connect(b)).connect(out);
+
+            const cords = new OscillatorNode(ctx, { type: 'sawtooth', frequency: KEY_HZ });
+            const voice = gain(0, formants[0]);
+            cords.connect(voice);
+
+            const noise = new AudioBufferSourceNode(ctx, { buffer: noiseBuffer, loop: true });
+            const breath = gain(0, formants[0]);
+            const hiss = gain(0, out);
+            const hissFilter = new BiquadFilterNode(ctx, { type: 'bandpass', frequency: 4000, Q: 1.5 });
+            noise.connect(breath);
+            noise.connect(hissFilter).connect(hiss);
+
+            const vibrato = new OscillatorNode(ctx, { frequency: 5.5 });
+            const vibratoDepth = gain(0, cords.detune);
+            vibrato.connect(vibratoDepth);
+
+            [cords, noise, vibrato].forEach((source) => source.start());
+            return {
+                formants, cords, voice, breath, hiss, hissFilter, vibratoDepth,
+                stop: (t) => [cords, noise, vibrato].forEach((source) => source.stop(t)),
+            };
+        }
+
+        /** Turn the song into moments the voice moves between, plus when each syllable starts. */
+        function compose(song) {
+            const keys = [];
+            const notes = [];
+            const add = (t, formants, voice, breath = 0, hiss = 0, hissHz = 4000) => {
+                // Short syllables can crowd their own consonants; time still only moves forward
+                const last = keys.length ? keys[keys.length - 1].t + 0.004 : 0;
+                keys.push({ t: Math.max(t, last), formants, voice, breath, hiss, hissHz });
+            };
+            const split = (text) => text.split(' ').filter(Boolean);
+            const moments = (names, vowel) => split(names).flatMap((name) =>
+                CONSONANTS[name].map(([secs, f, ...levels]) => ({ secs, f: f ?? vowel, levels })));
+            const length = (list) => list.reduce((sum, m) => sum + m.secs, 0);
+            const sayConsonants = (list, start) => {
+                for (const { secs, f, levels } of list) {
+                    const edge = Math.min(0.015, secs / 3);
+                    add(start + edge, f, ...levels);
+                    add(start + secs - edge, f, ...levels);
+                    start += secs;
+                }
+            };
+
+            let t = 0.3;
+            const syllables = song.flatMap((line, lineIndex) =>
+                line.map(([text, semitone, beats, before, vowels, after, rest = 0], index) => {
+                    const path = split(vowels).map((name) => VOWELS[name]);
+                    const syllable = {
+                        line: lineIndex, index, semitone, beats, path, rest, start: t,
+                        before: moments(before, path[0]), after: moments(after, path[path.length - 1]),
+                    };
+                    t += beats * BEAT;
+                    return syllable;
+                }));
+
+            // Between two syllables, consonants may fill at most 40% of the note, or fast words lose their vowels
+            syllables.forEach((s, i) => {
+                const cluster = [...s.after, ...(syllables[i + 1]?.before ?? [])];
+                const squeeze = Math.min(1, (s.beats - s.rest) * BEAT * 0.4 / length(cluster));
+                cluster.forEach((moment) => { moment.secs *= squeeze; });
+            });
+
+            add(0, syllables[0].path[0], 0);
+            syllables.forEach((s, i) => {
+                // Vowels land on the beat, so a syllable's first consonants borrow time from the one before
+                const next = syllables[i + 1];
+                const end = s.start + (s.beats - s.rest) * BEAT - (next && !s.rest ? length(next.before) : 0);
+                const vowelEnd = end - length(s.after);
+                const [from, to] = [s.path[0], s.path[s.path.length - 1]];
+
+                // After a pause, stay silent until this syllable begins
+                if (!i || syllables[i - 1].rest) {
+                    add(s.start - length(s.before) - 0.02, s.before[0]?.f ?? from, 0);
+                }
+                sayConsonants(s.before, s.start - length(s.before));
+                add(s.start + 0.04, from, 1);
+                const glide = Math.min(0.2, (vowelEnd - s.start) * 0.45);
+                if (from !== to) add(vowelEnd - glide, from, 1);
+                add(vowelEnd - 0.03, to, 0.9);
+                sayConsonants(s.after, vowelEnd);
+                if (s.rest || !next) add(end + 0.06, to, 0);
+
+                notes.push({ t: s.start - length(s.before), start: s.start, line: s.line, index: s.index, semitone: s.semitone, long: s.beats > 1 });
+            });
+            return { keys, notes, duration: t };
+        }
+
+        /** Schedule a composed song on a voice, `at` seconds into the context's clock. */
+        function perform(voice, { keys, notes }, at, transpose) {
+            for (const key of keys) {
+                const t = at + key.t;
+                key.formants.forEach((hz, i) => {
+                    voice.formants[i].frequency.linearRampToValueAtTime(hz, t);
+                    voice.formants[i].Q.linearRampToValueAtTime(peakDb(hz, i), t);
+                });
+                voice.voice.gain.linearRampToValueAtTime(key.voice * 0.16, t);
+                voice.breath.gain.linearRampToValueAtTime(key.breath * 0.16, t);
+                voice.hiss.gain.linearRampToValueAtTime(key.hiss * 0.5, t);
+                voice.hissFilter.frequency.linearRampToValueAtTime(key.hissHz, t);
+            }
+            notes.forEach((note, i) => {
+                const hz = KEY_HZ * 2 ** ((note.semitone + transpose) / 12);
+                if (i === 0) voice.cords.frequency.setValueAtTime(hz, at);
+                else voice.cords.frequency.setTargetAtTime(hz, at + note.t, 0.02);
+                voice.vibratoDepth.gain.setTargetAtTime(0, at + note.t, 0.03);
+                if (note.long) voice.vibratoDepth.gain.setTargetAtTime(18, at + note.start + 0.35, 0.2);
+            });
+        }
+
+        // ---------- The page ----------
+
+        const $ = (id) => document.getElementById(id);
+        const pad = $('pad'), dot = $('dot'), card = $('card'), singButton = $('sing'), pitch = $('pitch');
+
+        // Map edges in Hz, spaced by ratio because that is how we hear
+        const F1 = [240, 800], F2 = [2500, 750];
+        const BOX = { x: 34, y: 34, w: 332, h: 254 };
+        const toUnit = ([a, b], hz) => Math.log(hz / a) / Math.log(b / a);
+        const toHz = ([a, b], unit) => a * (b / a) ** unit;
+        const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+        const place = (f1, f2) => [
+            BOX.x + BOX.w * clamp(toUnit(F2, f2), 0, 1),
+            BOX.y + BOX.h * clamp(toUnit(F1, f1), 0, 1),
+        ];
+
+        const labels = Object.entries(LABELS).map(([name, word]) => {
+            const [x, y] = place(...VOWELS[name]);
+            const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+            text.setAttribute('class', 'vowel');
+            text.setAttribute('x', x);
+            text.setAttribute('y', y + 5);
+            text.textContent = word;
+            $('labels').append(text);
+            return { x, y, text };
+        });
+
+        let position = VOWELS.uh.slice(0, 2);
+        function showDot(f1, f2, on) {
+            const [x, y] = place(f1, f2);
+            dot.setAttribute('cx', x);
+            dot.setAttribute('cy', y);
+            dot.classList.toggle('on', on);
+            const near = labels.reduce((a, b) =>
+                Math.hypot(a.x - x, a.y - y) <= Math.hypot(b.x - x, b.y - y) ? a : b);
+            labels.forEach((l) => l.text.classList.toggle('near', on && l === near));
+        }
+
+        let ctx, output;
+        function openAudio() {
+            if (!ctx) {
+                // Lets iPhones play this with the ring switch on silent
+                if (navigator.audioSession) navigator.audioSession.type = 'playback';
+                ctx = new AudioContext();
+                output = new DynamicsCompressorNode(ctx, { threshold: -14, ratio: 6 });
+                output.connect(ctx.destination);
+            }
+            void ctx.resume();
+        }
+
+        // The third resonance isn't on the map, so borrow it from the vowels nearby
+        function thirdFormant(f1, f2) {
+            let sum = 0, total = 0;
+            for (const [a, b, c] of Object.values(VOWELS)) {
+                const weight = 1 / (0.002 + Math.log(f1 / a) ** 2 + Math.log(f2 / b) ** 2);
+                sum += c * weight;
+                total += weight;
+            }
+            return sum / total;
+        }
+
+        let held = null;
+        function tune(seconds = 0.02) {
+            const [f1, f2] = position;
+            showDot(f1, f2, Boolean(held));
+            if (!held) return;
+            const now = ctx.currentTime;
+            [f1, f2, thirdFormant(f1, f2)].forEach((hz, i) => {
+                held.formants[i].frequency.setTargetAtTime(hz, now, seconds);
+                held.formants[i].Q.setTargetAtTime(peakDb(hz, i), now, seconds);
+            });
+            held.cords.frequency.setTargetAtTime(KEY_HZ * 2 ** ((pitch.value - 5) / 12), now, seconds);
+        }
+
+        function hold() {
+            stopSong();
+            openAudio();
+            if (!held) {
+                held = createVoice(ctx, output);
+                held.voice.gain.setTargetAtTime(0.16, ctx.currentTime, 0.02);
+                held.vibratoDepth.gain.setTargetAtTime(14, ctx.currentTime + 0.5, 0.3);
+            }
+            tune(0.001);
+        }
+
+        function release() {
+            if (!held) return;
+            // Phones only unlock sound when a finger lifts, so a first tap rings on long enough to hear
+            void ctx.resume();
+            const voice = held;
+            const end = ctx.currentTime + (ctx.state === 'running' ? 0.05 : 0.35);
+            held = null;
+            voice.voice.gain.setTargetAtTime(0, end, 0.04);
+            voice.cords.onended = () => voice.formants[4].disconnect();
+            voice.stop(end + 0.4);
+            showDot(...position, false);
+        }
+
+        function follow(event) {
+            const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(pad.getScreenCTM().inverse());
+            position = [
+                toHz(F1, clamp((point.y - BOX.y) / BOX.h, 0, 1)),
+                toHz(F2, clamp((point.x - BOX.x) / BOX.w, 0, 1)),
+            ];
+        }
+
+        pad.addEventListener('pointerdown', (event) => {
+            pad.setPointerCapture(event.pointerId);
+            follow(event);
+            hold();
+        });
+        pad.addEventListener('pointermove', (event) => {
+            if (!held || !pad.hasPointerCapture(event.pointerId)) return;
+            follow(event);
+            tune();
+        });
+        pad.addEventListener('lostpointercapture', release);
+
+        const ARROWS = { ArrowUp: [-0.04, 0], ArrowDown: [0.04, 0], ArrowLeft: [0, -0.04], ArrowRight: [0, 0.04] };
+        pad.addEventListener('keydown', (event) => {
+            const move = ARROWS[event.key];
+            if (!move) return;
+            event.preventDefault();
+            position = [F1, F2].map((range, i) => toHz(range, clamp(toUnit(range, position[i]) + move[i], 0, 1)));
+            if (held) tune();
+            else hold();
+        });
+        pad.addEventListener('keyup', (event) => {
+            if (ARROWS[event.key]) release();
+        });
+        pad.addEventListener('blur', release);
+        pitch.addEventListener('input', () => {
+            if (held) tune();
+        });
+
+        // ---------- The song ----------
+
+        let spans = [];
+        function showLine(index) {
+            spans = SONG[index].map(([text]) => {
+                const span = document.createElement('span');
+                span.textContent = text.replace(/-$/, '');
+                return span;
+            });
+            card.replaceChildren(...spans.flatMap((span, i) =>
+                SONG[index][i][0].endsWith('-') ? [span] : [span, ' ']).slice(0, -1));
+            // One flex child, so the words wrap like a sentence
+            const line = document.createElement('span');
+            line.append(...card.childNodes);
+            card.append(line);
+        }
+
+        let song = null;
+        function stopSong() {
+            if (!song) return;
+            const { voice, fade, frame } = song;
+            song = null;
+            cancelAnimationFrame(frame);
+            fade.gain.setTargetAtTime(0, ctx.currentTime, 0.02);
+            voice.cords.onended = () => fade.disconnect();
+            voice.stop(ctx.currentTime + 0.2);
+            singButton.textContent = 'Sing “Clementine”';
+            spans.forEach((span) => span.classList.remove('now'));
+            showDot(...position, false);
+        }
+
+        function startSong() {
+            release();
+            openAudio();
+            const fade = new GainNode(ctx);
+            fade.connect(output);
+            const voice = createVoice(ctx, fade);
+            const score = compose(SONG);
+            const at = ctx.currentTime + 0.1;
+            // The slider moves the song in half steps too, from where it sits when you press Sing
+            perform(voice, score, at, Number(pitch.value));
+            song = { voice, fade, frame: 0 };
+            singButton.textContent = 'Stop';
+
+            let line = -1, k = 0, n = 0;
+            const { keys, notes, duration } = score;
+            (function draw() {
+                const t = ctx.currentTime - at;
+                if (t > duration) {
+                    stopSong();
+                    showLine(0);
+                    return;
+                }
+                while (n < notes.length - 1 && notes[n + 1].t <= t) n++;
+                if (notes[n].line !== line) showLine(line = notes[n].line);
+                spans.forEach((span, i) => span.classList.toggle('now', i === notes[n].index && t >= notes[0].t));
+
+                while (k < keys.length - 2 && keys[k + 1].t <= t) k++;
+                const [a, b] = [keys[k], keys[k + 1]];
+                const mix = clamp((t - a.t) / (b.t - a.t), 0, 1);
+                position = [0, 1].map((i) => a.formants[i] + (b.formants[i] - a.formants[i]) * mix);
+                showDot(...position, true);
+                song.frame = requestAnimationFrame(draw);
+            })();
+        }
+
+        singButton.addEventListener('click', () => (song ? stopSong() : startSong()));
+        showLine(0);
+        showDot(...position, false);
+    </script>
+</body>
+
+</html>
