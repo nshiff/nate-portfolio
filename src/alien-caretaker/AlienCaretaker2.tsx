@@ -70,7 +70,17 @@ const LABEL: CSSProperties = { ...MONO, fontSize: '12px', color: C.muted, textTr
 
 const CORNER: CSSProperties = { ...MONO, position: 'absolute', top: '10px', fontSize: '12px', color: C.muted };
 
-const noSubscribe = () => () => {};
+/** A pane over the menu's habitat: the pet is seen, blurred, through frosted glass. */
+const FROST: CSSProperties = {
+  position: 'absolute',
+  inset: 0,
+  backdropFilter: 'blur(3px)',
+  WebkitBackdropFilter: 'blur(3px)',
+  background: 'linear-gradient(135deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.04) 100%)',
+  boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.18)',
+};
+
+const noSubscribe = () => () => { };
 
 export function AlienCaretaker2() {
   // False while prerendering and hydrating, true after: the saved pet can't be known at build time.
@@ -140,6 +150,7 @@ function Boot({ onStart }: { onStart: (session: Session) => void }) {
           <div style={{ display: 'flex' }} className={saved.pet.sleeping ? 'ac2-sway' : undefined}>
             <Alien traits={traits} mood={mood(saved.pet)} />
           </div>
+          <div aria-hidden="true" style={FROST} />
         </Habitat>
       ) : (
         <Habitat seed={0} palette={{ body: C.accent, accent: C.pink, spot: C.yellow }} now={now}>
