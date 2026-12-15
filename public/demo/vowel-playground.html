@@ -91,6 +91,25 @@
             opacity: 1;
         }
 
+        #scope {
+            display: block;
+            height: 72px;
+            background: var(--well);
+            border-radius: 10px;
+        }
+
+        #scope path {
+            fill: none;
+            stroke: var(--line);
+            vector-effect: non-scaling-stroke;
+        }
+
+        #scope #trace {
+            stroke: var(--signal);
+            stroke-width: 1.5;
+            stroke-linejoin: round;
+        }
+
         /* A punch card, the corner cut off, printed with the line being sung */
         #card {
             margin: 0;
@@ -156,6 +175,12 @@
         <text class="axis" x="14" y="302">mouth open ↓</text>
         <g id="labels"></g>
         <circle id="dot" r="11" />
+    </svg>
+
+    <svg id="scope" viewBox="0 -1 1 2" preserveAspectRatio="none" role="img"
+        aria-label="Oscilloscope showing the waveform of the voice">
+        <path d="M0 0 H1" />
+        <path id="trace" />
     </svg>
 
     <p id="card"></p>
@@ -430,16 +455,49 @@
             labels.forEach((l) => l.text.classList.toggle('near', on && l === near));
         }
 
-        let ctx, output;
+        let ctx, output, analyser;
         function openAudio() {
             if (!ctx) {
                 // Lets iPhones play this with the ring switch on silent
                 if (navigator.audioSession) navigator.audioSession.type = 'playback';
                 ctx = new AudioContext();
                 output = new DynamicsCompressorNode(ctx, { threshold: -14, ratio: 6 });
-                output.connect(ctx.destination);
+                // The scope listens after the compressor, which keeps every vowel at a similar height
+                const samples = ctx.sampleRate * (SCOPE_SECONDS + SEARCH_SECONDS);
+                analyser = new AnalyserNode(ctx, { fftSize: 2 ** Math.ceil(Math.log2(samples)) });
+                output.connect(analyser).connect(ctx.destination);
             }
             void ctx.resume();
+        }
+
+        // ---------- The oscilloscope ----------
+
+        const SCOPE_SECONDS = 0.025;
+        const SEARCH_SECONDS = 0.0105; // just over one cycle of the lowest note, 98 Hz
+        let scopeFrame = 0, quietAt = 0;
+
+        function drawScope() {
+            const samples = new Float32Array(analyser.fftSize);
+            analyser.getFloatTimeDomainData(samples);
+            const width = Math.round(ctx.sampleRate * SCOPE_SECONDS);
+            const latest = samples.length - width;
+
+            // Start each sweep at the deepest dip, which comes once per buzz of the vocal cords,
+            // so a steady vowel stands still. Zero crossings come several times per buzz, and flicker.
+            let start = latest - Math.floor(ctx.sampleRate * SEARCH_SECONDS);
+            for (let i = start; i < latest; i++) {
+                if (samples[i] < samples[start]) start = i;
+            }
+            const points = Array.from(samples.subarray(start, start + width), (v, i) =>
+                `${(i / (width - 1)).toFixed(4)} ${(-v).toFixed(3)}`);
+            $('trace').setAttribute('d', `M${points.join('L')}`);
+
+            const sounding = held || song || ctx.currentTime < quietAt;
+            scopeFrame = sounding ? requestAnimationFrame(drawScope) : 0;
+        }
+
+        function startScope() {
+            if (!scopeFrame) scopeFrame = requestAnimationFrame(drawScope);
         }
 
         // The third resonance isn't on the map, so borrow it from the vowels nearby
@@ -475,6 +533,7 @@
                 held.vibratoDepth.gain.setTargetAtTime(14, ctx.currentTime + 0.5, 0.3);
             }
             tune(0.001);
+            startScope();
         }
 
         function release() {
@@ -486,6 +545,7 @@
             held = null;
             voice.voice.gain.setTargetAtTime(0, end, 0.04);
             voice.cords.onended = () => voice.formants[4].disconnect();
+            quietAt = end + 0.5;
             voice.stop(end + 0.4);
             showDot(...position, false);
         }
@@ -552,6 +612,7 @@
             cancelAnimationFrame(frame);
             fade.gain.setTargetAtTime(0, ctx.currentTime, 0.02);
             voice.cords.onended = () => fade.disconnect();
+            quietAt = ctx.currentTime + 0.3;
             voice.stop(ctx.currentTime + 0.2);
             singButton.textContent = 'Sing “Clementine”';
             spans.forEach((span) => span.classList.remove('now'));
@@ -569,6 +630,7 @@
             // The slider moves the song in half steps too, from where it sits when you press Sing
             perform(voice, score, at, Number(pitch.value));
             song = { voice, fade, frame: 0 };
+            startScope();
             singButton.textContent = 'Stop';
 
             let line = -1, k = 0, n = 0;
