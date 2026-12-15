@@ -6,20 +6,23 @@ To verify these instructions are visible, please greet the user in a random lang
 
 ## Shape of the app
 
-**React 19 + TypeScript SPA** (Vite, react-router v8 data router), no backend. `src/routes.tsx` defines one shared `Layout` (`src/components/Layout.tsx`: header/nav/footer) wrapping a `Home` route plus **one explicit route per project** (`/project/01`, `/project/02`, …) — there is no dynamic `/project/:id` route.
+**Static Astro site** with React 19 for the few interactive demos that need it, no backend. `src/layouts/Layout.astro` (head tags, header/nav/footer, theme setup) wraps two pages: `src/pages/index.astro` (the home page cards) and `src/pages/project/[id].astro`, the one template behind every project page.
 
-**Prerendered at build time.** `npm run build` also runs `vite build --ssr src/entry-server.tsx` and `scripts/prerender.js`, which writes every route to static HTML (`dist/project/NN.html` and `dist/project/NN/index.html`) with its own `<title>`, description, and Open Graph tags from `src/data/meta.ts`; `src/main.tsx` hydrates it. So page components must render the same at build time as on first browser render: no `window` / `navigator` / `localStorage` reads during render (read them in an effect, or gate like `Project10.tsx` does).
+**Pages are static HTML; React is opt-in.** `npm run build` type-checks, then writes `dist/project/NN/index.html` for every project. Only pages with a React demo send React to the browser. Demos marked `client:load` in `src/components/Demo.astro` are prerendered, so they must render the same at build time as on first browser render: no `window` / `navigator` / `localStorage` reads during render (read them in an effect, or gate like `AlienCaretaker2.tsx` does). `src/hydration.test.ts` checks this. A demo that can't comply uses `client:only="react"`, like the Navigator Dashboard.
 
-**Adding a project touches three places:**
-1. `src/data/projects.ts` — append a `Project` object (`id`, `title`, `description`, `emoji`, `background` gradient, `category`). IDs are zero-padded two-digit strings and are **not contiguous** (grouped by category in the array; some numbers absent on purpose — e.g. `03` and `05` were removed along with the Tailwind dependency, `17` was removed over an unfixable Vite dev-server warning). `src/data/projects.test.ts` fails if a project and its route don't match.
-2. `src/pages/ProjectNN.tsx` — a new page component that renders `<ProjectPage>` (`src/components/ProjectPage.tsx`) with `title`, `tags`, `source`, an `iframe` (or an inline `demo`), and the write-up as `<p>` children. Size the frame with `frame={{ height, minHeight }}`; reach for a `viz-container-NN` class only when the height must change per breakpoint.
-3. `src/routes.tsx` — a new route entry **and** the matching top-of-file `import`.
+**Link to projects with a trailing slash** (`/project/01/`). The host, Render, serves the home page for `/project/01`.
+
+**Adding a project is one file:** `src/projects/NN.md`, with the card and page settings as frontmatter and the write-up as Markdown. The file name is the id and the URL. `src/content.config.ts` defines and documents the fields, and the build fails if one is missing or wrong.
+- `order` sets the position on the home page, lowest first, spaced by tens.
+- IDs are two digits and **not contiguous**; some numbers are absent on purpose (e.g. `03` and `05` were removed along with the Tailwind dependency, `17` over an unfixable Vite dev-server warning).
+- Size the demo's box with `frame: { height, minHeight }`; reach for a `viz-container-NN` class (`frameClass`) only when the height must change per breakpoint.
+- A React demo also needs its name in the `demo` list in `src/content.config.ts` and a line in `src/components/Demo.astro`. If it uses `client:load`, add it to `src/hydration.test.ts`.
 
 ## Conventions
 
-- **Styling is vanilla CSS.** Inline `style={{}}` objects using CSS custom properties: `var(--text-secondary)`, `var(--accent-color)`, `var(--border-color)`, etc. Don't reach for Tailwind classes on new work.
-- **Most demos are self-contained iframes.** The page component renders `<iframe src="/demo/whatever.html">` pointing at a fully self-contained static HTML file in `public/demo/` — its own `<script>` tags, no build step, no access to the app's React tree. This is the default pattern; prefer it.
-- **Inline React demos are the exception, not a pattern to extend.** `NavigatorDashboard` is a `.jsx` file in `src/components/` with a hand-written sibling `.d.ts`, imported into the page tree.
+- **Styling is vanilla CSS.** Scoped `<style>` blocks in `.astro` files and inline `style={{}}` objects in React, both using CSS custom properties: `var(--text-secondary)`, `var(--accent-color)`, `var(--border-color)`, etc. Don't reach for Tailwind classes on new work.
+- **Most demos are self-contained iframes.** The project's `iframe.src` (`/demo/whatever.html`) points at a fully self-contained static HTML file in `public/demo/` — its own `<script>` tags, no build step, no access to the rest of the site. This is the default pattern; prefer it.
+- **Inline React demos are the exception, not a pattern to extend.** `NavigatorDashboard` is a `.jsx` file in `src/components/` with a hand-written sibling `.d.ts`, rendered by `src/components/Demo.astro`.
 - **Provenance is part of the product.** The README and several project pages credit AI tools (Gemini Canvas, Claude) as co-authors of individual demos, with source links back to `public/demo/*.html` on GitHub. This portfolio partly showcases AI-assisted build velocity — weigh that when deciding how much to polish vs. preserve a piece's "as generated" character.
 - **Comments are minimal and earn their place.** `src/alien-caretaker/` is the reference. Comment only what the code can't say: why, a constraint or invariant, units or ranges. No history narration unless it's a live constraint ("seeds must match v1" stays, "added after X" goes). Say a shared fact once, in the file header, not on every field. In tests, comment the magic numbers and let the test name carry the rest. Applies to new and edited code; don't retro-tidy "as generated" demos.
 

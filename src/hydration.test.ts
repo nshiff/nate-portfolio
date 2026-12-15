@@ -1,17 +1,18 @@
 // @vitest-environment happy-dom
-/// <reference types="node" />
-import nodeConsole from 'node:console';
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { StrictMode, act, createElement } from 'react';
+import { afterEach, beforeAll, expect, it, vi } from 'vitest';
+import { act, createElement } from 'react';
+import type { FC } from 'react';
 import { hydrateRoot } from 'react-dom/client';
-import { createMemoryRouter, RouterProvider } from 'react-router';
-import { PATHS, render } from './entry-server';
-import { routes } from './routes';
-import { ThemeProvider } from './components/theme-provider';
-import { pageMeta } from './data/meta';
+import { renderToString } from 'react-dom/server';
+import { AlienCaretaker2 } from './alien-caretaker/AlienCaretaker2';
+import ColorToggle from './components/ColorToggle';
+import { SearchParty2 } from './search-party/SearchParty2';
+import { WebAudioAPIDemo } from './web-audio/WebAudioAPIDemo';
 
-// Replaces the Playwright prerender suite: each page's server HTML is hydrated
-// in happy-dom, and any React hydration mismatch is reported via console.error.
+// The demos that components/Demo.astro prerenders (client:load). Each one's server HTML
+// must match its first browser render; React reports a mismatch via console.error.
+const DEMOS: Record<string, FC> = { AlienCaretaker2, ColorToggle, SearchParty2, WebAudioAPIDemo };
+
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 // happy-dom has no canvas implementation, so 2D drawing code would crash on a
@@ -37,85 +38,24 @@ beforeAll(() => {
   });
 });
 
-function clientApp(pathname: string) {
-  const router = createMemoryRouter(routes, { initialEntries: [pathname] });
-  return createElement(
-    StrictMode,
-    null,
-    createElement(ThemeProvider, null, createElement(RouterProvider, { router })),
-  );
-}
+afterEach(() => {
+  document.body.innerHTML = '';
+});
 
-async function hydrate(pathname: string) {
-  const serverHtml = await render(pathname);
+it.each(Object.entries(DEMOS))('%s hydrates without a mismatch', async (_name, Demo) => {
   const container = document.createElement('div');
-  container.id = 'root';
-  container.innerHTML = serverHtml;
-
-  // Attaching the page makes happy-dom report every <iframe> demo it won't load
-  // (iframe loading is off by design). Drop just that report; pass anything else through.
-  // happy-dom logs to Node's own console, not the one Vitest gives the test.
-  const logError = nodeConsole.error.bind(nodeConsole);
-  const iframeSpy = vi.spyOn(nodeConsole, 'error').mockImplementation((...args: unknown[]) => {
-    if (!String(args[0]).includes('Iframe page loading is disabled')) logError(...args);
-  });
-  try {
-    document.body.appendChild(container);
-  } finally {
-    iframeSpy.mockRestore();
-  }
+  container.innerHTML = renderToString(createElement(Demo));
+  document.body.appendChild(container);
 
   const errors: string[] = [];
   const errorSpy = vi.spyOn(console, 'error').mockImplementation((...args: unknown[]) => {
     errors.push(args.map(String).join(' '));
   });
-
-  let root: { unmount: () => void };
   try {
-    await act(async () => {
-      root = hydrateRoot(container, clientApp(pathname));
-    });
-    await act(async () => {});
+    const root = await act(async () => hydrateRoot(container, createElement(Demo)));
+    expect(errors, errors.join('\n')).toEqual([]);
+    await act(async () => root.unmount());
   } finally {
     errorSpy.mockRestore();
   }
-
-  return {
-    errors,
-    cleanup: () => {
-      root!.unmount();
-      container.remove();
-    },
-  };
-}
-
-afterEach(() => {
-  document.body.innerHTML = '';
-});
-
-afterAll(() => {
-  document.documentElement.className = '';
-});
-
-describe('hydration', () => {
-  it.each(PATHS)('%s hydrates without a mismatch', async (pathname) => {
-    const { errors, cleanup } = await hydrate(pathname);
-    try {
-      expect(errors, errors.join('\n')).toEqual([]);
-    } finally {
-      cleanup();
-    }
-  });
-});
-
-describe('page metadata', () => {
-  it('every project page has its own title and description', () => {
-    const home = pageMeta('/');
-    for (const pathname of PATHS.filter((p) => p !== '/')) {
-      const meta = pageMeta(pathname);
-      expect(meta.title, pathname).not.toBe(home.title);
-      expect(meta.title, pathname).toMatch(/ — Nate Shiff$/);
-      expect(meta.description, pathname).not.toBe('');
-    }
-  });
 });

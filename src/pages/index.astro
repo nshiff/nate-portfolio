@@ -1,0 +1,66 @@
+---
+import { getCollection } from 'astro:content';
+import ProjectCard from '../components/ProjectCard.astro';
+import Layout from '../layouts/Layout.astro';
+
+const projects = (await getCollection('projects')).sort((a, b) => a.data.order - b.data.order);
+
+const CATEGORIES = ['Science', 'Mathematics', 'Browser APIs', 'Miscellaneous'];
+const sections = [
+  { title: 'Featured', projects: projects.filter((p) => p.data.featured) },
+  ...CATEGORIES.map((title) => ({ title, projects: projects.filter((p) => p.data.category === title) })),
+];
+---
+
+<Layout
+  title="Nate Shiff — Interactive Web Projects"
+  description="Nate Shiff's portfolio of interactive web projects: physics simulations, math visualizations, audio experiments, and text adventures, many built with AI tools."
+>
+  <main>
+    <section id="projects">
+      <div class="container">
+        <p class="intro">
+          Software developer based in metro Detroit, Michigan, USA. PWHL fan, pickleball player.
+          <br />Graduate of Western Michigan University (2012).
+          <br />Co-founder of <a href="https://www.titlefront.com" target="_blank" rel="noopener noreferrer">Titlefront Limited</a> (2026).
+          <br /><a href="#contact">Let's Connect</a>
+        </p>
+        {sections.map(({ title, projects }) => (
+          <h2>{title}</h2>
+          <div class="grid">
+            {projects.map((project) => <ProjectCard project={project} />)}
+          </div>
+        ))}
+      </div>
+    </section>
+  </main>
+</Layout>
+
+<style>
+  #projects {
+    padding-top: 0;
+  }
+
+  .intro {
+    color: var(--text-secondary);
+    font-size: 1.125rem;
+    line-height: 1.8;
+    max-width: 800px;
+    margin-top: 2rem;
+  }
+
+  h2 {
+    font-size: 2rem;
+    margin-top: 2rem;
+    margin-bottom: 1.5rem;
+    border-bottom: 1px solid var(--border-color);
+    padding-bottom: 0.5rem;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 2rem;
+    margin-bottom: 4rem;
+  }
+</style>
