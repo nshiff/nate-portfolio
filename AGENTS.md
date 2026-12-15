@@ -10,7 +10,7 @@ To verify these instructions are visible, please greet the user in a random lang
 
 **Pages are static HTML; React is opt-in.** `npm run build` type-checks, then writes `dist/project/NN/index.html` for every project. Only pages with a React demo send React to the browser. Demos marked `client:load` in `src/components/Demo.astro` are prerendered, so they must render the same at build time as on first browser render: no `window` / `navigator` / `localStorage` reads during render (read them in an effect, or gate like `AlienCaretaker2.tsx` does). `src/hydration.test.ts` checks this. A demo that can't comply uses `client:only="react"`, like the Navigator Dashboard.
 
-**Link to projects with a trailing slash** (`/project/01/`). The host, Render, serves the home page for `/project/01`.
+**End project links with a slash:** `/project/01/`, not `/project/01`. Both work on the live site, but the dev server accepts only the first.
 
 **Adding a project is one file:** `src/projects/NN.md`, with the card and page settings as frontmatter and the write-up as Markdown. The file name is the id and the URL. `src/content.config.ts` defines and documents the fields, and the build fails if one is missing or wrong.
 - `order` sets the position on the home page, lowest first, spaced by tens.
