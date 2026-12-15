@@ -23,7 +23,7 @@ const projects = defineCollection({
       background: z.string(),
 
       tags: z.array(z.string()),
-      /** Repo path of the demo's source, e.g. 'public/demo/fortune.html' or 'src/web-audio' */
+      /** Repo path of the demo's source, e.g. 'public/demo/fortune.html' or 'src/react-demos/web-audio' */
       source: z.string().optional(),
 
       /** A self-contained page in public/demo/, the usual case */

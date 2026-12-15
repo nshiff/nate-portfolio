@@ -1,11 +1,11 @@
 ---
 // The React demos. Only a page that shows one sends React to the browser.
 import type { CollectionEntry } from 'astro:content';
-import { AlienCaretaker2 } from '../alien-caretaker/AlienCaretaker2';
-import ColorToggle from './ColorToggle';
-import NavigatorDashboard from './NavigatorDashboard';
-import { SearchParty2 } from '../search-party/SearchParty2';
-import { WebAudioAPIDemo } from '../web-audio/WebAudioAPIDemo';
+import { AlienCaretaker2 } from '../react-demos/alien-caretaker/AlienCaretaker2';
+import ColorToggle from '../react-demos/color-toggle/ColorToggle';
+import NavigatorDashboard from '../react-demos/navigator-dashboard/NavigatorDashboard';
+import { SearchParty2 } from '../react-demos/search-party/SearchParty2';
+import { WebAudioAPIDemo } from '../react-demos/web-audio/WebAudioAPIDemo';
 
 type Props = { name: CollectionEntry<'projects'>['data']['demo'] };
 const { name } = Astro.props;

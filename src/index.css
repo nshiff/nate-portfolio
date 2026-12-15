@@ -212,7 +212,7 @@ section {
   font-weight: bold;
   color: var(--accent-color);
 }
-/* Alien Caretaker 2.0 (src/alien-caretaker): states and motion that inline styles can't express */
+/* Alien Caretaker 2.0 (src/react-demos/alien-caretaker): states and motion that inline styles can't express */
 .ac2-btn {
   font-family: inherit;
   transition: background 0.15s, border-color 0.15s, color 0.15s, transform 0.1s;
