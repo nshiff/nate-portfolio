@@ -1,5 +1,4 @@
-// What the device shows while playing: the pet, plus the message strip and its timer.
-// A pure reducer; the component supplies the time and a random roll with each event.
+// What the device shows while playing. A pure reducer: each event brings the time and a random roll.
 
 import { FOODS, TICK_MS, act, advance, mood, reaction } from './game';
 import type { Action, Pet } from './game';
@@ -15,10 +14,7 @@ export type Session = {
   message: string;
   /** Counts messages, so each new one can fade in. */
   messageId: number;
-  /**
-   * When the current tick began: at the last Feed or Play, or the last rotation. The bar
-   * runs from here for TICK_MS, so it fills exactly as Feed and Play come back.
-   */
+  /** Start of the current tick: the last Feed, Play or rotation. The bar fills from here as the cooldown runs out. */
   tickAt: number;
   now: number;
   /** The pet's last reaction to care, and a count so the same one can replay. */
@@ -33,16 +29,15 @@ function say(pet: Pet, kind: MessageKind, roll: number, food?: string) {
   return message(kind, generateTraits(pet.seed).name, roll, food);
 }
 
-/** Whether bond crossed a milestone between `before` and `after`. */
 const bonded = (before: Pet, after: Pet) => Math.floor(after.bond / BOND_STEP) > Math.floor(before.bond / BOND_STEP);
 
-/** A session for `pet`, opening on a line that fits its mood, mid-tick if it was just cared for. */
+/** Picks up mid-tick if the pet was cared for within the last tick. */
 export function startSession(pet: Pet, now: number, roll: number): Session {
   const tickAt = now - pet.lastCareAt < TICK_MS ? pet.lastCareAt : now;
   return { pet, message: say(pet, mood(pet), roll), messageId: 0, tickAt, now, motion: { kind: null, count: 0 } };
 }
 
-/** A new message. Only care and rotation start a new tick; other news leaves the bar alone. */
+/** Only care and rotation start a new tick; other news leaves the bar alone. */
 function reply(s: Session, pet: Pet, now: number, text: string, newTick = false): Session {
   return { ...s, pet, now, message: text, messageId: s.messageId + 1, tickAt: newTick ? now : s.tickAt };
 }

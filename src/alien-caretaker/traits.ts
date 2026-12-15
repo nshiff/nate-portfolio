@@ -1,6 +1,5 @@
-// An alien's looks and name, all derived from one integer seed. The generator and the
-// order of draws are kept from the original (public/demo/alien-caretaker.html), so a
-// seed gives the same alien in both versions.
+// An alien's looks and name, from one seed. The generator and draw order are the original's
+// (public/demo/alien-caretaker.html), so a seed gives the same alien in both versions.
 
 export const NAMES = [
   'Aelx', 'Brix', 'Cyvn', 'Dorx', 'Ezvl', 'Fynx', 'Glyx', 'Hroz',
@@ -11,7 +10,7 @@ export const NAMES = [
 
 export type Palette = { body: string; accent: string; spot: string };
 
-// Body, antenna tips, and markings. Curated so every combination looks intentional.
+// `accent` colors the antenna tips, `spot` the markings.
 export const PALETTES: readonly Palette[] = [
   { body: '#a78bfa', accent: '#f472b6', spot: '#fbbf24' },
   { body: '#34d399', accent: '#60a5fa', spot: '#f472b6' },
@@ -37,7 +36,6 @@ export type Traits = {
   spotPattern: (typeof SPOT_PATTERNS)[number];
 };
 
-/** The original's linear congruential generator: each call returns a number in [0, 1]. */
 function lcg(seed: number) {
   let s = seed;
   return () => {
@@ -51,7 +49,6 @@ function pick<T>(list: readonly T[], rand: () => number): T {
   return list[Math.min(Math.floor(rand() * list.length), list.length - 1)];
 }
 
-/** The same seed always gives the same alien. */
 export function generateTraits(seed: number): Traits {
   const rand = lcg(seed);
   return {

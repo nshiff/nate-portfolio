@@ -252,7 +252,7 @@ describe('session', () => {
       session = update(session, { type: 'tick', now: t, roll: 0 });
       if (t === T0 + 1000) session = update(session, { type: 'act', action: SLEEP, now: t, roll: 0 });
       if (t === T0 + 1500) session = update(session, { type: 'act', action: SLEEP, now: t, roll: 0 });
-      // Still in the tick Play started (it was never restarted), and the bar isn't full yet.
+      // Play's tick, never restarted, and not yet full.
       const filling = session.tickAt === T0 && t - T0 < TICK_MS;
       expect(canCare(session.pet, t), `at +${t - T0}ms`).toBe(!filling);
     }

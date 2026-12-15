@@ -148,7 +148,6 @@ function Face({ eyes, mood }: { eyes: Traits['eyeStyle']; mood: Mood }) {
   const sad = mood === 'sad' || mood === 'critical';
   return (
     <>
-      {/* Idle life: the eyes blink, and now and then glance left and right. */}
       <g className="ac2-blink">
         <g className="ac2-glance">
           <Eye style={eyes} cx={40} sad={sad} />
@@ -170,7 +169,6 @@ export function Alien({ traits, mood }: { traits: Traits; mood: Mood }) {
   const { palette } = traits;
   return (
     <svg viewBox="0 0 100 100" width="150" height="150" role="img" aria-label={`${traits.name}, ${mood}`} style={{ overflow: 'visible' }}>
-      {/* Breathing: slow while asleep */}
       <g className={mood === 'sleeping' ? 'ac2-breathe ac2-breathe-slow' : 'ac2-breathe'}>
         <Antennae style={traits.antennaStyle} color={palette.body} tip={palette.accent} />
         <Limbs config={traits.limbConfig} color={palette.body} />

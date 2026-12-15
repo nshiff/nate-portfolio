@@ -1,5 +1,4 @@
-// Flavor text for the message strip. The first eight kinds are carried over from the
-// original. {name} is the pet's name and {food} the food just eaten.
+// The message strip's lines, mostly the original's. {name} is the pet's name, {food} the food just eaten.
 
 import type { Mood } from './game';
 

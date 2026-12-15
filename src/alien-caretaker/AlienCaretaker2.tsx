@@ -70,7 +70,6 @@ const CORNER: CSSProperties = { ...MONO, position: 'absolute', top: '10px', font
 
 const noSubscribe = () => () => {};
 
-/** Alien Caretaker 2.0. The pet lives in localStorage, so it's only shown once in the browser. */
 export function AlienCaretaker2() {
   // False while prerendering and hydrating, true after: the saved pet can't be known at build time.
   const inBrowser = useSyncExternalStore(noSubscribe, () => true, () => false);
@@ -87,7 +86,7 @@ function readSave(): Pet | null {
   }
 }
 
-/** Boots to the menu, like an old handheld game; Menu in the game comes back here. */
+/** Boots to the menu; Menu in the game returns here. */
 function Device() {
   const [session, setSession] = useState<Session | null>(null);
   return session
@@ -106,7 +105,7 @@ function together(ms: number) {
 
 function Boot({ onStart }: { onStart: (session: Session) => void }) {
   const [now] = useState(Date.now);
-  // The save, brought up to date, and whether it woke while you were away.
+  // `before` is kept to tell whether it woke while you were away.
   const [saved] = useState(() => {
     const pet = readSave();
     return pet && { before: pet, pet: advance(pet, now) };
@@ -194,7 +193,6 @@ function Game({ initial, onMenu }: { initial: Session; onMenu: () => void }) {
 
   const doAction = (action: Action) => dispatch({ type: 'act', action, now: Date.now(), roll: Math.random() });
 
-  // Sleeping keeps its sway; otherwise the last reaction to care plays once.
   const petClass = pet.sleeping ? 'ac2-sway' : s.motion.kind ? `ac2-${s.motion.kind}` : undefined;
 
   return (

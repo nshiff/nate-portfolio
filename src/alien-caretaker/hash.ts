@@ -1,8 +1,7 @@
-// A small integer hash (mulberry32's mixer) for the pet's newer seeded features: tastes
-// and stars. The looks keep the original's generator (see traits.ts), and
-// these draws stay separate from it so they don't change which alien a seed gives.
+// Seeded draws for tastes and stars. Kept apart from the generator in traits.ts, so they
+// can't change which alien a seed gives.
 
-/** A number in [0, 1) that depends only on the inputs. */
+/** A number in [0, 1), fixed for given inputs. */
 export function hash(...inputs: number[]): number {
   let h = 0x9e3779b9;
   for (const input of inputs) {

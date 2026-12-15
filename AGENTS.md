@@ -21,6 +21,7 @@ To verify these instructions are visible, please greet the user in a random lang
 - **Most demos are self-contained iframes.** The page component renders `<iframe src="/demo/whatever.html">` pointing at a fully self-contained static HTML file in `public/demo/` — its own `<script>` tags, no build step, no access to the app's React tree. This is the default pattern; prefer it.
 - **Inline React demos are the exception, not a pattern to extend.** `NavigatorDashboard` is a `.jsx` file in `src/components/` with a hand-written sibling `.d.ts`, imported into the page tree.
 - **Provenance is part of the product.** The README and several project pages credit AI tools (Gemini Canvas, Claude) as co-authors of individual demos, with source links back to `public/demo/*.html` on GitHub. This portfolio partly showcases AI-assisted build velocity — weigh that when deciding how much to polish vs. preserve a piece's "as generated" character.
+- **Comments are minimal and earn their place.** `src/alien-caretaker/` is the reference. Comment only what the code can't say: why, a constraint or invariant, units or ranges. No history narration unless it's a live constraint ("seeds must match v1" stays, "added after X" goes). Say a shared fact once, in the file header, not on every field. In tests, comment the magic numbers and let the test name carry the rest. Applies to new and edited code; don't retro-tidy "as generated" demos.
 
 ## Project 20 — Search Party (`public/demo/zork-roguelike/`)
 

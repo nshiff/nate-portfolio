@@ -1,29 +1,26 @@
-// The rules of looking after a pet. Every function is pure and takes the current time,
-// so stats follow real elapsed time (including while the tab is closed) rather than a
-// count of ticks.
+// The rules. Every function is pure and takes the current time, so stats follow real
+// elapsed time, including while the page is closed, rather than a count of ticks.
+// Stats run 0–100; times are ms since the epoch.
 
 import { hash } from './hash';
 
 export type Pet = {
   seed: number;
-  /** 0–100; higher is better fed. */
+  /** Higher is better fed. */
   hunger: number;
-  /** 0–100. */
   happiness: number;
-  /** 0–100. Grows with care and is never lost. */
+  /** Grows with care and is never lost. */
   bond: number;
   sleeping: boolean;
-  /** While paused, time stands still and every action but unpausing is refused. */
+  /** Time stands still; only unpausing is allowed. */
   paused: boolean;
-  /** When the pet was adopted, in ms since the epoch. */
   born: number;
-  /** When the stats were last brought up to date. */
   updatedAt: number;
-  /** When Feed or Play was last used; the two then wait one tick. */
+  /** Last Feed or Play; both then wait a tick. */
   lastCareAt: number;
-  /** When a button was last pressed (or it last woke up); it dozes off IDLE_SLEEP_MIN after. */
+  /** Last button press or waking; it dozes off IDLE_SLEEP_MIN after. */
   activeAt: number;
-  /** Foods the player has tried, so knows the pet's reaction to. */
+  /** Foods fed so far, whose reactions the buttons show. */
   tried: FoodId[];
 };
 
@@ -54,10 +51,10 @@ export const SLEEP_HAPPINESS_RESTORE = 4.5;
 export const WAKE_AT = 95;
 /** Minutes without a button press before it dozes off. */
 export const IDLE_SLEEP_MIN = 3;
-/** Bond per minute spent awake and happy. */
+/** Bond per minute while content: awake, with both stats at 35 or more. */
 export const CONTENT_BOND = 0.25;
 
-/** What each kind of food does: hunger, happiness, and bond on top of the usual care bond (none for a hated food). */
+/** `bond` is on top of the usual care bond. A hated food earns no bond at all. */
 export const FOOD_EFFECTS: Record<Reaction, { hunger: number; happiness: number; bond: number }> = {
   loves: { hunger: 30, happiness: 10, bond: 2 },
   neutral: { hunger: 25, happiness: 0, bond: 0 },
@@ -66,10 +63,7 @@ export const FOOD_EFFECTS: Record<Reaction, { hunger: number; happiness: number;
 export const PLAY_HAPPINESS = 20;
 /** Playing is tiring. */
 export const PLAY_HUNGER = -5;
-/**
- * One tick: after Feed or Play, both wait this long. The bar under the message shows
- * it, and the message rotates once a tick when nothing else happens.
- */
+/** After Feed or Play, both wait one tick. The bar under the message shows it, and the message rotates once a tick. */
 export const TICK_MS = 5000;
 
 const MINUTE = 60_000;
@@ -103,16 +97,13 @@ export function reaction(seed: number, food: FoodId): Reaction {
   return food === loves ? 'loves' : food === hates ? 'hates' : 'neutral';
 }
 
-/**
- * Bond for tending a stat that was at `before`: nothing for topping up a full one (no
- * grinding), one point normally, two when it was really needed.
- */
+/** Bond for tending a stat that was at `before`: none for topping up a full one, so mashing doesn't pay. */
 function careBond(before: number) {
   return before >= 90 ? 0 : before < 50 ? 2 : 1;
 }
 
 function awake(pet: Pet, minutes: number): Pet {
-  // Bond accrues for the part of the time it spends content (both stats at 35 or more).
+  // Only the part of `minutes` spent content counts.
   const contentFor = Math.max(0, Math.min(
     minutes,
     (pet.hunger - 35) / HUNGER_DECAY,
@@ -135,22 +126,20 @@ function asleep(pet: Pet, minutes: number): Pet {
 }
 
 /**
- * The pet as it is at `now`, with the time passed played out: awake it runs down, and
- * dozes off once it has gone IDLE_SLEEP_MIN without a button press; asleep it recovers,
- * and wakes once both stats reach WAKE_AT, staying up for one more idle stretch. Over a
- * long absence it naps on and off, so its stats stay high rather than running out.
+ * The pet at `now`. Awake, it runs down and dozes off after IDLE_SLEEP_MIN idle; asleep, it
+ * recovers and wakes at WAKE_AT. So a long absence passes as naps, not starvation.
  */
 export function advance(pet: Pet, now: number): Pet {
   const elapsed = Math.max(0, now - pet.updatedAt);
   if (elapsed === 0) return { ...pet, updatedAt: now };
-  // Paused, time stands still: the care cooldown and the idle clock are pushed back by the time passed.
+  // Push the cooldown and idle clock back, so no time has passed for them either.
   if (pet.paused) {
     return { ...pet, updatedAt: now, lastCareAt: pet.lastCareAt + elapsed, activeAt: pet.activeAt + elapsed };
   }
 
   let p = pet;
   let t = pet.updatedAt;
-  // One awake or asleep stretch per pass. Each awake stretch after waking lasts IDLE_SLEEP_MIN, so this ends.
+  // One awake or asleep stretch per pass. Every awake stretch after waking is IDLE_SLEEP_MIN long, so this ends.
   while (t < now) {
     const left = (now - t) / MINUTE;
     if (!p.sleeping) {
@@ -172,12 +161,11 @@ export function advance(pet: Pet, now: number): Pet {
   return { ...p, updatedAt: now };
 }
 
-/** Whether Feed and Play are available at `now`. */
 export function canCare(pet: Pet, now: number): boolean {
   return !pet.sleeping && !pet.paused && now - pet.lastCareAt >= TICK_MS;
 }
 
-/** The pet after the player's action at `now`, or the same object if the action isn't allowed. */
+/** Returns `pet` itself if the action isn't allowed. */
 export function act(pet: Pet, action: Action, now: number): Pet {
   if (action.type === 'pause') return { ...advance(pet, now), paused: !pet.paused };
   if (pet.paused) return pet;
@@ -213,10 +201,7 @@ export function act(pet: Pet, action: Action, now: number): Pet {
   }
 }
 
-/**
- * A saved pet read back from storage, or null if it isn't one. Saves from before bond,
- * age and tastes existed are read with those starting fresh.
- */
+/** Null if `json` isn't a save. Fields missing from older saves get defaults. */
 export function parsePet(json: string | null): Pet | null {
   if (!json) return null;
   try {
