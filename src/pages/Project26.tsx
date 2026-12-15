@@ -16,12 +16,15 @@ export function Project26() {
         from the original, so a seed produces the same alien in both versions.
       </p>
       <p>
-        The original is a single script that writes SVG strings into the page. In 2.0 the alien is drawn with
-        React components, and the rules are pure TypeScript functions that take the current time. Hunger and
-        happiness follow real elapsed time rather than a tick count, so they visibly drop over a few minutes. The
-        pet is saved in your browser, and when you come back it reflects the time you were away, including
-        waking up if it slept long enough. Unit tests cover the alien generator, the rules, and the message
-        screen.
+        2.0 keeps to three chunky buttons, like the handheld toys it borrows from, and adds depth behind them.
+        Bond grows from care the pet actually needed, and is never lost. Every alien loves one snack and hates
+        another, and you find out which by feeding it. Your pet is saved in
+        your browser, and the game boots to a Continue / New game menu. When you come back, the pet reflects
+        the time you were away. Its habitat follows your clock from day to night.
+      </p>
+      <p>
+        Under the hood, the alien is drawn with React components and the rules are pure TypeScript functions
+        that take the current time, covered by unit tests.
       </p>
       <p>
         Alien Caretaker 2.0 is built with <a href="https://marketplace.visualstudio.com/items?itemName=anthropic.claude-code" target="_blank" rel="noopener noreferrer">Claude Code in VS Code</a>.

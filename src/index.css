@@ -223,11 +223,6 @@ section {
   border-color: rgba(255, 255, 255, 0.15) !important;
 }
 
-.ac2-release:hover {
-  color: #f87171 !important;
-  border-color: #f87171 !important;
-}
-
 .ac2-action:not(:disabled):active {
   transform: scale(0.96);
 }
@@ -237,6 +232,18 @@ section {
 .ac2-flash { animation: ac2-flash 0.3s ease; }
 .ac2-pulse { animation: ac2-pulse 2s ease-in-out infinite; }
 .ac2-zzz { opacity: 0; animation: ac2-zzz 2s ease-in-out infinite; }
+.ac2-shake { animation: ac2-shake 0.4s ease; }
+.ac2-twinkle { animation: ac2-twinkle 4s ease-in-out infinite; }
+
+/* Idle life, on groups inside the alien's SVG */
+.ac2-breathe, .ac2-blink {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.ac2-breathe { transform-origin: center bottom; animation: ac2-breathe 3.2s ease-in-out infinite; }
+.ac2-breathe-slow { animation-duration: 5s; }
+.ac2-blink { animation: ac2-blink 4.7s infinite; }
+.ac2-glance { animation: ac2-glance 11s ease-in-out infinite; }
 
 @keyframes ac2-bounce {
   0%, 100% { transform: translateY(0); }
@@ -265,7 +272,38 @@ section {
   100% { opacity: 0; transform: translate(10px, -20px); }
 }
 
+@keyframes ac2-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-6px); }
+  40% { transform: translateX(6px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(4px); }
+}
+
+@keyframes ac2-twinkle {
+  0%, 100% { filter: brightness(1); transform: scale(1); }
+  50% { filter: brightness(0.5); transform: scale(0.7); }
+}
+
+@keyframes ac2-breathe {
+  0%, 100% { transform: scale(1, 1); }
+  50% { transform: scale(1.02, 1.04); }
+}
+
+@keyframes ac2-blink {
+  0%, 94%, 100% { transform: scaleY(1); }
+  97% { transform: scaleY(0.1); }
+}
+
+@keyframes ac2-glance {
+  0%, 30%, 100% { transform: translateX(0); }
+  36%, 48% { transform: translateX(-2px); }
+  56%, 66% { transform: translateX(2px); }
+  72% { transform: translateX(0); }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .ac2-bounce, .ac2-sway, .ac2-flash, .ac2-pulse { animation: none; }
+  .ac2-bounce, .ac2-sway, .ac2-flash, .ac2-pulse, .ac2-shake, .ac2-twinkle,
+  .ac2-breathe, .ac2-blink, .ac2-glance { animation: none; }
   .ac2-zzz { animation: none; opacity: 1; }
 }

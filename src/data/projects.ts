@@ -143,7 +143,7 @@ export const projects: Project[] = [
   {
     id: '26',
     title: 'Alien Caretaker 2.0',
-    description: 'A virtual pet with procedurally generated SVG aliens, rebuilt in React. Your pet waits for you between visits.',
+    description: 'A virtual pet with procedurally generated SVG aliens, rebuilt in React. Learn its tastes and earn its trust.',
     emoji: '🛸',
     background: 'linear-gradient(135deg, #0d0d14 0%, #34d399 100%)',
     category: 'Miscellaneous',

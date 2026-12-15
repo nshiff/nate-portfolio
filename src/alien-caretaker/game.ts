@@ -2,23 +2,46 @@
 // so stats follow real elapsed time (including while the tab is closed) rather than a
 // count of ticks.
 
+import { hash } from './hash';
+
 export type Pet = {
   seed: number;
   /** 0–100; higher is better fed. */
   hunger: number;
   /** 0–100. */
   happiness: number;
+  /** 0–100. Grows with care and is never lost. */
+  bond: number;
   sleeping: boolean;
   /** While paused, time stands still and every action but unpausing is refused. */
   paused: boolean;
-  /** When the stats were last brought up to date, in ms since the epoch. */
+  /** When the pet was adopted, in ms since the epoch. */
+  born: number;
+  /** When the stats were last brought up to date. */
   updatedAt: number;
-  /** When Feed or Play was last used; the two share a cooldown. */
+  /** When Feed or Play was last used; the two then wait one tick. */
   lastCareAt: number;
+  /** Foods the player has tried, so knows the pet's reaction to. */
+  tried: FoodId[];
 };
 
 export type Mood = 'happy' | 'hungry' | 'sad' | 'critical' | 'sleeping';
-export type Action = 'feed' | 'play' | 'sleep' | 'pause';
+
+export const FOODS = [
+  { id: 'stardust', icon: '✨', label: 'Stardust' },
+  { id: 'moonmelon', icon: '🍈', label: 'Moon melon' },
+  { id: 'comet', icon: '☄️', label: 'Comet' },
+] as const;
+export type FoodId = (typeof FOODS)[number]['id'];
+export const FOOD_IDS: readonly FoodId[] = FOODS.map((f) => f.id);
+
+export type Action =
+  | { type: 'feed'; food: FoodId }
+  | { type: 'play' }
+  | { type: 'sleep' }
+  | { type: 'pause' };
+
+export type Reaction = 'loves' | 'hates' | 'neutral';
 
 // Points per minute. Awake, a pet goes from content to struggling in about ten minutes.
 export const HUNGER_DECAY = 3;
@@ -27,19 +50,33 @@ export const HAPPINESS_DECAY = 2.4;
 export const SLEEP_HUNGER_RESTORE = 2.25;
 export const SLEEP_HAPPINESS_RESTORE = 4.5;
 export const WAKE_AT = 95;
+/** Bond per minute spent awake and happy. */
+export const CONTENT_BOND = 0.25;
 
-export const FEED_HUNGER = 25;
+/** What each kind of food does: hunger, happiness, and bond on top of the usual care bond (none for a hated food). */
+export const FOOD_EFFECTS: Record<Reaction, { hunger: number; happiness: number; bond: number }> = {
+  loves: { hunger: 30, happiness: 10, bond: 2 },
+  neutral: { hunger: 25, happiness: 0, bond: 0 },
+  hates: { hunger: 10, happiness: -10, bond: 0 },
+};
 export const PLAY_HAPPINESS = 20;
 /** Playing is tiring. */
 export const PLAY_HUNGER = -5;
-export const CARE_COOLDOWN_MS = 5000;
+/**
+ * One tick: after Feed or Play, both wait this long. The bar under the message shows
+ * it, and the message rotates once a tick when nothing else happens.
+ */
+export const TICK_MS = 5000;
 
 const MINUTE = 60_000;
 
 const clamp = (v: number) => Math.max(0, Math.min(100, v));
 
 export function newPet(seed: number, now: number): Pet {
-  return { seed, hunger: 80, happiness: 50, sleeping: false, paused: false, updatedAt: now, lastCareAt: 0 };
+  return {
+    seed, hunger: 80, happiness: 50, bond: 0, sleeping: false, paused: false,
+    born: now, updatedAt: now, lastCareAt: 0, tried: [],
+  };
 }
 
 export function mood(pet: Pet): Mood {
@@ -50,15 +87,42 @@ export function mood(pet: Pet): Mood {
   return 'happy';
 }
 
-function decay(pet: Pet, minutes: number): Pet {
+/** The food this pet loves and the one it hates; the third it's indifferent to. */
+export function tastes(seed: number): { loves: FoodId; hates: FoodId } {
+  const loves = Math.floor(hash(seed, 1) * FOOD_IDS.length);
+  const hates = (loves + 1 + Math.floor(hash(seed, 2) * (FOOD_IDS.length - 1))) % FOOD_IDS.length;
+  return { loves: FOOD_IDS[loves], hates: FOOD_IDS[hates] };
+}
+
+export function reaction(seed: number, food: FoodId): Reaction {
+  const { loves, hates } = tastes(seed);
+  return food === loves ? 'loves' : food === hates ? 'hates' : 'neutral';
+}
+
+/**
+ * Bond for tending a stat that was at `before`: nothing for topping up a full one (no
+ * grinding), one point normally, two when it was really needed.
+ */
+function careBond(before: number) {
+  return before >= 90 ? 0 : before < 50 ? 2 : 1;
+}
+
+function awake(pet: Pet, minutes: number): Pet {
+  // Bond accrues for the part of the time it spends content (both stats at 35 or more).
+  const contentFor = Math.max(0, Math.min(
+    minutes,
+    (pet.hunger - 35) / HUNGER_DECAY,
+    (pet.happiness - 35) / HAPPINESS_DECAY,
+  ));
   return {
     ...pet,
     hunger: clamp(pet.hunger - HUNGER_DECAY * minutes),
     happiness: clamp(pet.happiness - HAPPINESS_DECAY * minutes),
+    bond: clamp(pet.bond + CONTENT_BOND * contentFor),
   };
 }
 
-function restore(pet: Pet, minutes: number): Pet {
+function asleep(pet: Pet, minutes: number): Pet {
   return {
     ...pet,
     hunger: clamp(pet.hunger + SLEEP_HUNGER_RESTORE * minutes),
@@ -69,8 +133,10 @@ function restore(pet: Pet, minutes: number): Pet {
 /** The pet as it is at `now`: stats moved on by the time passed, waking it if it has slept enough. */
 export function advance(pet: Pet, now: number): Pet {
   const minutes = Math.max(0, now - pet.updatedAt) / MINUTE;
-  if (pet.paused || minutes === 0) return { ...pet, updatedAt: now };
-  if (!pet.sleeping) return { ...decay(pet, minutes), updatedAt: now };
+  if (minutes === 0) return { ...pet, updatedAt: now };
+  // Paused, time stands still: the care cooldown is pushed back by the time passed.
+  if (pet.paused) return { ...pet, updatedAt: now, lastCareAt: pet.lastCareAt + (now - pet.updatedAt) };
+  if (!pet.sleeping) return { ...awake(pet, minutes), updatedAt: now };
 
   // Asleep: it wakes once both stats reach WAKE_AT, then spends the rest of the time awake.
   const wakeIn = Math.max(
@@ -78,40 +144,54 @@ export function advance(pet: Pet, now: number): Pet {
     (WAKE_AT - pet.happiness) / SLEEP_HAPPINESS_RESTORE,
     0,
   );
-  if (minutes < wakeIn) return { ...restore(pet, minutes), updatedAt: now };
-  const woken = { ...restore(pet, wakeIn), sleeping: false };
-  return { ...decay(woken, minutes - wakeIn), updatedAt: now };
+  if (minutes < wakeIn) return { ...asleep(pet, minutes), updatedAt: now };
+  const woken = { ...asleep(pet, wakeIn), sleeping: false };
+  return { ...awake(woken, minutes - wakeIn), updatedAt: now };
 }
 
 /** Whether Feed and Play are available at `now`. */
 export function canCare(pet: Pet, now: number): boolean {
-  return !pet.sleeping && !pet.paused && now - pet.lastCareAt >= CARE_COOLDOWN_MS;
+  return !pet.sleeping && !pet.paused && now - pet.lastCareAt >= TICK_MS;
 }
 
 /** The pet after the player's action at `now`, or the same object if the action isn't allowed. */
 export function act(pet: Pet, action: Action, now: number): Pet {
-  if (action === 'pause') return { ...advance(pet, now), paused: !pet.paused };
+  if (action.type === 'pause') return { ...advance(pet, now), paused: !pet.paused };
   if (pet.paused) return pet;
 
-  const current = advance(pet, now);
-  switch (action) {
-    case 'feed':
-      if (!canCare(current, now)) return pet;
-      return { ...current, hunger: clamp(current.hunger + FEED_HUNGER), lastCareAt: now };
-    case 'play':
-      if (!canCare(current, now)) return pet;
+  const p = advance(pet, now);
+  switch (action.type) {
+    case 'feed': {
+      if (!canCare(p, now)) return pet;
+      const taste = reaction(p.seed, action.food);
+      const effect = FOOD_EFFECTS[taste];
       return {
-        ...current,
-        happiness: clamp(current.happiness + PLAY_HAPPINESS),
-        hunger: clamp(current.hunger + PLAY_HUNGER),
+        ...p,
+        hunger: clamp(p.hunger + effect.hunger),
+        happiness: clamp(p.happiness + effect.happiness),
+        bond: clamp(p.bond + (taste === 'hates' ? 0 : careBond(p.hunger) + effect.bond)),
+        lastCareAt: now,
+        tried: p.tried.includes(action.food) ? p.tried : [...p.tried, action.food],
+      };
+    }
+    case 'play':
+      if (!canCare(p, now)) return pet;
+      return {
+        ...p,
+        happiness: clamp(p.happiness + PLAY_HAPPINESS),
+        hunger: clamp(p.hunger + PLAY_HUNGER),
+        bond: clamp(p.bond + careBond(p.happiness)),
         lastCareAt: now,
       };
     case 'sleep':
-      return { ...current, sleeping: !current.sleeping };
+      return { ...p, sleeping: !p.sleeping };
   }
 }
 
-/** A saved pet read back from storage, or null if it isn't one. */
+/**
+ * A saved pet read back from storage, or null if it isn't one. Saves from before bond,
+ * age and tastes existed are read with those starting fresh.
+ */
 export function parsePet(json: string | null): Pet | null {
   if (!json) return null;
   try {
@@ -120,10 +200,19 @@ export function parsePet(json: string | null): Pet | null {
     const ok = p && typeof p === 'object'
       && numbers.every((k) => Number.isFinite(p[k]))
       && typeof p.sleeping === 'boolean' && typeof p.paused === 'boolean';
-    return ok ? {
-      seed: p.seed, hunger: clamp(p.hunger), happiness: clamp(p.happiness), sleeping: p.sleeping,
-      paused: p.paused, updatedAt: p.updatedAt, lastCareAt: p.lastCareAt,
-    } : null;
+    if (!ok) return null;
+    return {
+      seed: p.seed,
+      hunger: clamp(p.hunger),
+      happiness: clamp(p.happiness),
+      bond: Number.isFinite(p.bond) ? clamp(p.bond) : 0,
+      sleeping: p.sleeping,
+      paused: p.paused,
+      born: Number.isFinite(p.born) ? p.born : p.updatedAt,
+      updatedAt: p.updatedAt,
+      lastCareAt: p.lastCareAt,
+      tried: Array.isArray(p.tried) ? FOOD_IDS.filter((f) => p.tried.includes(f)) : [],
+    };
   } catch {
     return null;
   }

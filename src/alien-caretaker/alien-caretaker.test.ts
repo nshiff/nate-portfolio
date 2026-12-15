@@ -1,16 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import {
-  CARE_COOLDOWN_MS, FEED_HUNGER, HAPPINESS_DECAY, HUNGER_DECAY, PLAY_HAPPINESS, PLAY_HUNGER, WAKE_AT,
-  act, advance, canCare, mood, newPet, parsePet,
+  TICK_MS, CONTENT_BOND, FOOD_EFFECTS, FOOD_IDS, HAPPINESS_DECAY, HUNGER_DECAY, PLAY_HAPPINESS, PLAY_HUNGER,
+  WAKE_AT, act, advance, canCare, mood, newPet, parsePet, reaction, tastes,
 } from './game';
-import type { Pet } from './game';
+import type { Action, FoodId, Pet } from './game';
 import { MESSAGES, message } from './messages';
-import { MESSAGE_MS, startSession, update } from './session';
+import { startSession, update } from './session';
 import { generateTraits } from './traits';
 
 const MIN = 60_000;
 const T0 = 1_700_000_000_000;
 const pet = (over: Partial<Pet> = {}): Pet => ({ ...newPet(42, T0), ...over });
+const PAUSE: Action = { type: 'pause' };
+const PLAY: Action = { type: 'play' };
+const SLEEP: Action = { type: 'sleep' };
+const feed = (food: FoodId): Action => ({ type: 'feed', food });
+const { loves, hates } = tastes(42);
+const neutral = FOOD_IDS.find((f) => f !== loves && f !== hates)!;
 
 describe('traits', () => {
   // Expected values come from running the original public/demo/alien-caretaker.html.
@@ -48,32 +54,32 @@ describe('game', () => {
   });
 
   it('stands still while paused', () => {
-    const paused = act(pet(), 'pause', T0);
+    const paused = act(pet(), PAUSE, T0);
     const later = advance(paused, T0 + 10 * MIN);
     expect([later.hunger, later.happiness]).toEqual([80, 50]);
-    expect(act(later, 'feed', T0 + 10 * MIN)).toBe(later);
-    expect(act(later, 'sleep', T0 + 10 * MIN)).toBe(later);
+    expect(act(later, feed(neutral), T0 + 10 * MIN)).toBe(later);
+    expect(act(later, SLEEP, T0 + 10 * MIN)).toBe(later);
   });
 
   it('feeds and plays, sharing a cooldown', () => {
-    const fed = act(pet({ hunger: 40 }), 'feed', T0);
-    expect(fed.hunger).toBe(40 + FEED_HUNGER);
-    expect(act(fed, 'play', T0 + 1000)).toBe(fed);
-    expect(canCare(fed, T0 + CARE_COOLDOWN_MS)).toBe(true);
-    const played = act(fed, 'play', T0 + CARE_COOLDOWN_MS);
-    expect(played.happiness).toBeCloseTo(advance(fed, T0 + CARE_COOLDOWN_MS).happiness + PLAY_HAPPINESS);
-    expect(played.hunger).toBeCloseTo(advance(fed, T0 + CARE_COOLDOWN_MS).hunger + PLAY_HUNGER);
+    const fed = act(pet({ hunger: 40 }), feed(neutral), T0);
+    expect(fed.hunger).toBe(40 + FOOD_EFFECTS.neutral.hunger);
+    expect(act(fed, PLAY, T0 + 1000)).toBe(fed);
+    expect(canCare(fed, T0 + TICK_MS)).toBe(true);
+    const played = act(fed, PLAY, T0 + TICK_MS);
+    expect(played.happiness).toBeCloseTo(advance(fed, T0 + TICK_MS).happiness + PLAY_HAPPINESS);
+    expect(played.hunger).toBeCloseTo(advance(fed, T0 + TICK_MS).hunger + PLAY_HUNGER);
   });
 
   it('caps stats at 100', () => {
-    expect(act(pet({ hunger: 95 }), 'feed', T0).hunger).toBe(100);
+    expect(act(pet({ hunger: 95 }), feed(neutral), T0).hunger).toBe(100);
   });
 
   it("won't eat or play while asleep", () => {
-    const asleep = act(pet(), 'sleep', T0);
+    const asleep = act(pet(), SLEEP, T0);
     expect(mood(asleep)).toBe('sleeping');
-    expect(act(asleep, 'feed', T0 + 10_000)).toBe(asleep);
-    expect(act(asleep, 'play', T0 + 10_000)).toBe(asleep);
+    expect(act(asleep, feed(loves), T0 + 10_000)).toBe(asleep);
+    expect(act(asleep, PLAY, T0 + 10_000)).toBe(asleep);
   });
 
   it('recovers while asleep, wakes at WAKE_AT, then decays for the rest of the time', () => {
@@ -90,12 +96,58 @@ describe('game', () => {
   });
 
   it('reads back only well-formed saves', () => {
-    const p = pet({ lastCareAt: T0 });
+    const p = pet({ lastCareAt: T0, bond: 12, tried: ['comet'] });
     expect(parsePet(JSON.stringify(p))).toEqual(p);
     expect(parsePet(null)).toBeNull();
     expect(parsePet('not json')).toBeNull();
     expect(parsePet('{"seed":1}')).toBeNull();
     expect(parsePet(JSON.stringify({ ...p, hunger: 500 }))?.hunger).toBe(100);
+  });
+
+  it('reads saves from before bond and tastes, starting those fresh', () => {
+    const old = { seed: 5, hunger: 70, happiness: 60, sleeping: false, paused: false, updatedAt: T0, lastCareAt: 0 };
+    expect(parsePet(JSON.stringify(old))).toEqual({ ...old, bond: 0, born: T0, tried: [] });
+  });
+});
+
+describe('tastes', () => {
+  it('each pet loves one food and hates a different one', () => {
+    for (let seed = 0; seed < 200; seed++) {
+      const t = tastes(seed);
+      expect(t.loves).not.toBe(t.hates);
+      expect(FOOD_IDS.map((f) => reaction(seed, f)).sort()).toEqual(['hates', 'loves', 'neutral']);
+    }
+  });
+
+  it('feeds by taste and remembers what was tried', () => {
+    const start = pet({ hunger: 40, happiness: 50 });
+    const loved = act(start, feed(loves), T0);
+    expect(loved.hunger).toBe(40 + FOOD_EFFECTS.loves.hunger);
+    expect(loved.happiness).toBe(50 + FOOD_EFFECTS.loves.happiness);
+    expect(loved.tried).toEqual([loves]);
+    const hated = act(loved, feed(hates), T0 + TICK_MS);
+    expect(hated.happiness).toBeLessThan(loved.happiness);
+    expect(hated.tried).toEqual([loves, hates]);
+  });
+});
+
+describe('bond', () => {
+  it('grows more for care that was needed, and none for topping up', () => {
+    expect(act(pet({ hunger: 40 }), feed(neutral), T0).bond).toBe(2);
+    expect(act(pet({ hunger: 70 }), feed(neutral), T0).bond).toBe(1);
+    expect(act(pet({ hunger: 95 }), feed(neutral), T0).bond).toBe(0);
+    expect(act(pet({ hunger: 40 }), feed(loves), T0).bond).toBe(2 + FOOD_EFFECTS.loves.bond);
+  });
+
+  it('is never lost, even to a hated food', () => {
+    expect(act(pet({ bond: 30, hunger: 95 }), feed(hates), T0).bond).toBe(30);
+    expect(advance(pet({ bond: 30 }), T0 + 24 * 60 * MIN).bond).toBeGreaterThanOrEqual(30);
+  });
+
+  it('grows slowly while the pet is content, and only then', () => {
+    // 80/50 stays content (both at 35+) for (50 - 35) / 2.4 = 6.25 minutes.
+    expect(advance(pet(), T0 + 2 * MIN).bond).toBeCloseTo(2 * CONTENT_BOND);
+    expect(advance(pet(), T0 + 60 * MIN).bond).toBeCloseTo(6.25 * CONTENT_BOND);
   });
 });
 
@@ -118,44 +170,75 @@ describe('messages', () => {
     }
     expect(Object.values(MESSAGES).every((pool) => pool.length > 0)).toBe(true);
   });
+
+  it('fills in the food, capitalized only to start a sentence', () => {
+    expect(message('hated', 'Zyx', 0, 'Moon melon')).toBe('Zyx spits out the moon melon. Not a fan.');
+    expect(message('loved', 'Zyx', 0, 'Moon melon')).toBe('Zyx lights up. Moon melon is clearly a favorite!');
+  });
 });
 
 describe('session', () => {
   const start = startSession(pet(), T0, 0);
   const name = generateTraits(42).name;
 
-  it('rotates the message only after MESSAGE_MS', () => {
+  it('rotates the message only after a tick', () => {
     const soon = update(start, { type: 'tick', now: T0 + 1000, roll: 0.9 });
     expect(soon.message).toBe(start.message);
-    const later = update(start, { type: 'tick', now: T0 + MESSAGE_MS, roll: 0.9 });
-    expect(later.messageAt).toBe(T0 + MESSAGE_MS);
+    const later = update(start, { type: 'tick', now: T0 + TICK_MS, roll: 0.9 });
+    expect(later.tickAt).toBe(T0 + TICK_MS);
     expect(MESSAGES.happy.map((m) => m.replace('{name}', name))).toContain(later.message);
   });
 
-  it('answers an action, bouncing for care', () => {
-    const fed = update(start, { type: 'act', action: 'feed', now: T0, roll: 0 });
+  it('answers care with a message and a motion', () => {
+    const fed = update(start, { type: 'act', action: feed(neutral), now: T0, roll: 0 });
     expect(fed.message).toBe(message('fed', name, 0));
-    expect(fed.bounces).toBe(1);
+    expect(fed.motion).toEqual({ kind: 'bounce', count: 1 });
     // Refused during the cooldown: nothing changes.
-    expect(update(fed, { type: 'act', action: 'play', now: T0 + 1, roll: 0 })).toBe(fed);
+    expect(update(fed, { type: 'act', action: PLAY, now: T0 + 1, roll: 0 })).toBe(fed);
+    const yuck = update(fed, { type: 'act', action: feed(hates), now: T0 + TICK_MS, roll: 0 });
+    expect(yuck.motion).toEqual({ kind: 'shake', count: 2 });
+    expect(yuck.message).toMatch(/spits out/);
+  });
+
+  it('marks a bond milestone', () => {
+    const close = startSession(pet({ bond: 24.5, happiness: 40 }), T0, 0);
+    const played = update(close, { type: 'act', action: PLAY, now: T0, roll: 0 });
+    expect(played.pet.bond).toBeGreaterThanOrEqual(25);
+    expect(played.message).toBe(message('bonded', name, 0));
   });
 
   it('announces waking up', () => {
-    const asleep = update(start, { type: 'act', action: 'sleep', now: T0, roll: 0 });
+    const asleep = update(start, { type: 'act', action: SLEEP, now: T0, roll: 0 });
     const woke = update(asleep, { type: 'tick', now: T0 + 60 * MIN, roll: 0 });
     expect(woke.pet.sleeping).toBe(false);
     expect(woke.message).toBe(message('woke', name, 0));
   });
 
-  it('holds the message timer while paused', () => {
-    const paused = update(start, { type: 'act', action: 'pause', now: T0 + 2000, roll: 0 });
-    const later = update(paused, { type: 'tick', now: T0 + 60_000, roll: 0 });
-    expect(later.now - later.messageAt).toBe(2000);
-    expect(later.message).toBe(start.message);
+  it('fills the bar exactly as Feed and Play come back', () => {
+    // A milestone and a nap mid-tick change the message but must not restart the bar.
+    let session = update(startSession(pet({ bond: 24.5, happiness: 40 }), T0, 0), { type: 'act', action: PLAY, now: T0, roll: 0 });
+    expect(session.message).toBe(message('bonded', name, 0));
+    for (let t = T0 + 250; t <= T0 + 2 * TICK_MS; t += 250) {
+      session = update(session, { type: 'tick', now: t, roll: 0 });
+      if (t === T0 + 1000) session = update(session, { type: 'act', action: SLEEP, now: t, roll: 0 });
+      if (t === T0 + 1500) session = update(session, { type: 'act', action: SLEEP, now: t, roll: 0 });
+      // Still in the tick Play started (it was never restarted), and the bar isn't full yet.
+      const filling = session.tickAt === T0 && t - T0 < TICK_MS;
+      expect(canCare(session.pet, t), `at +${t - T0}ms`).toBe(!filling);
+    }
   });
 
-  it('starts over with a new pet', () => {
-    const fresh = update(start, { type: 'new', seed: 7, now: T0 + 1, roll: 0 });
-    expect(fresh.pet).toEqual(newPet(7, T0 + 1));
+  it('holds the tick and the cooldown together while paused', () => {
+    let session = update(start, { type: 'act', action: feed(neutral), now: T0, roll: 0 });
+    session = update(session, { type: 'tick', now: T0 + 2000, roll: 0 });
+    session = update(session, { type: 'act', action: PAUSE, now: T0 + 2000, roll: 0 });
+    session = update(session, { type: 'tick', now: T0 + 60_000, roll: 0 });
+    expect(session.now - session.tickAt).toBe(2000);
+    expect(session.message).toBe(message('fed', name, 0));
+    session = update(session, { type: 'act', action: PAUSE, now: T0 + 60_250, roll: 0 });
+    expect(session.now - session.tickAt).toBe(2000);
+    // 3 seconds of the tick left, so the buttons come back then and not before.
+    expect(canCare(session.pet, T0 + 60_250 + 2999)).toBe(false);
+    expect(canCare(session.pet, T0 + 60_250 + 3000)).toBe(true);
   });
 });
