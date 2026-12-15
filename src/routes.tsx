@@ -22,6 +22,7 @@ import { Project22 } from './pages/Project22';
 import { Project23 } from './pages/Project23';
 import { Project24 } from './pages/Project24';
 import { Project25 } from './pages/Project25';
+import { Project26 } from './pages/Project26';
 
 // Shared by the browser router (main.tsx) and the build-time prerender (entry-server.tsx)
 export const routes: RouteObject[] = [
@@ -116,6 +117,10 @@ export const routes: RouteObject[] = [
       {
         path: "/project/25",
         element: <Project25 />,
+      },
+      {
+        path: "/project/26",
+        element: <Project26 />,
       },
     ],
   },

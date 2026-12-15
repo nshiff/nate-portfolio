@@ -141,6 +141,14 @@ export const projects: Project[] = [
     category: 'Miscellaneous',
   },
   {
+    id: '26',
+    title: 'Alien Caretaker 2.0',
+    description: 'A virtual pet with procedurally generated SVG aliens, rebuilt in React. Your pet waits for you between visits.',
+    emoji: '🛸',
+    background: 'linear-gradient(135deg, #0d0d14 0%, #34d399 100%)',
+    category: 'Miscellaneous',
+  },
+  {
     id: '15',
     title: 'Traffic Simulation',
     description: 'An interactive roundabout traffic simulation featuring autonomous agents.',

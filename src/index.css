@@ -212,3 +212,60 @@ section {
   font-weight: bold;
   color: var(--accent-color);
 }
+/* Alien Caretaker 2.0 (src/alien-caretaker): states and motion that inline styles can't express */
+.ac2-btn {
+  font-family: inherit;
+  transition: background 0.15s, border-color 0.15s, color 0.15s, transform 0.1s;
+}
+
+.ac2-btn:not(:disabled):hover {
+  background: rgba(255, 255, 255, 0.06) !important;
+  border-color: rgba(255, 255, 255, 0.15) !important;
+}
+
+.ac2-release:hover {
+  color: #f87171 !important;
+  border-color: #f87171 !important;
+}
+
+.ac2-action:not(:disabled):active {
+  transform: scale(0.96);
+}
+
+.ac2-bounce { animation: ac2-bounce 0.4s ease; }
+.ac2-sway { animation: ac2-sway 3s ease-in-out infinite; }
+.ac2-flash { animation: ac2-flash 0.3s ease; }
+.ac2-pulse { animation: ac2-pulse 2s ease-in-out infinite; }
+.ac2-zzz { opacity: 0; animation: ac2-zzz 2s ease-in-out infinite; }
+
+@keyframes ac2-bounce {
+  0%, 100% { transform: translateY(0); }
+  40% { transform: translateY(-18px); }
+  70% { transform: translateY(-8px); }
+}
+
+@keyframes ac2-sway {
+  0%, 100% { transform: rotate(-4deg); }
+  50% { transform: rotate(4deg); }
+}
+
+@keyframes ac2-flash {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes ac2-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+
+@keyframes ac2-zzz {
+  0% { opacity: 0; transform: translate(0, 0); }
+  30% { opacity: 1; }
+  100% { opacity: 0; transform: translate(10px, -20px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ac2-bounce, .ac2-sway, .ac2-flash, .ac2-pulse { animation: none; }
+  .ac2-zzz { animation: none; opacity: 1; }
+}
