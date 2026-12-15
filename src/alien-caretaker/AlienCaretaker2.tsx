@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useState, useSyncExternalStore } from 'react';
+import { useEffect, useReducer, useRef, useState, useSyncExternalStore } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { Alien } from './Alien';
 import { FOODS, TICK_MS, advance, canCare, mood, newPet, parsePet, reaction } from './game';
@@ -12,6 +12,8 @@ import { generateTraits } from './traits';
 const STORAGE_KEY = 'alien-caretaker-2';
 /** How often the screen catches up with the clock. */
 const FRAME_MS = 250;
+/** How often the save catches up between actions. */
+const SAVE_MS = 30_000;
 
 // The device keeps its own dark palette, whatever the site's theme.
 const C = {
@@ -83,6 +85,14 @@ function readSave(): Pet | null {
     return parsePet(localStorage.getItem(STORAGE_KEY));
   } catch {
     return null; // Storage blocked: the pet just won't outlive the page.
+  }
+}
+
+function save(pet: Pet) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(pet));
+  } catch {
+    // Storage blocked or full; nothing to do.
   }
 }
 
@@ -176,13 +186,16 @@ function Game({ initial, onMenu }: { initial: Session; onMenu: () => void }) {
     return () => clearInterval(id);
   }, []);
 
+  // The pet changes every frame, so the save keys off actions and a timer rather than the pet.
+  const latest = useRef(s.pet);
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(s.pet));
-    } catch {
-      // Storage blocked or full; nothing to do.
-    }
-  }, [s.pet]);
+    latest.current = s.pet;
+  });
+  useEffect(() => save(latest.current), [s.acts]);
+  useEffect(() => {
+    const id = setInterval(() => save(latest.current), SAVE_MS);
+    return () => clearInterval(id);
+  }, []);
 
   const { pet } = s;
   const traits = generateTraits(pet.seed);

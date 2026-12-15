@@ -19,6 +19,8 @@ export type Session = {
   now: number;
   /** The pet's last reaction to care, and a count so the same one can replay. */
   motion: { kind: 'bounce' | 'shake' | null; count: number };
+  /** Counts accepted actions, so the page can save after each. */
+  acts: number;
 };
 
 export type Event =
@@ -34,7 +36,7 @@ const bonded = (before: Pet, after: Pet) => Math.floor(after.bond / BOND_STEP) >
 /** Picks up mid-tick if the pet was cared for within the last tick. */
 export function startSession(pet: Pet, now: number, roll: number): Session {
   const tickAt = now - pet.lastCareAt < TICK_MS ? pet.lastCareAt : now;
-  return { pet, message: say(pet, mood(pet), roll), messageId: 0, tickAt, now, motion: { kind: null, count: 0 } };
+  return { pet, message: say(pet, mood(pet), roll), messageId: 0, tickAt, now, motion: { kind: null, count: 0 }, acts: 0 };
 }
 
 /** Only care and rotation start a new tick; other news leaves the bar alone. */
@@ -57,11 +59,12 @@ export function update(s: Session, e: Event): Session {
       const { action } = e;
       const pet = act(s.pet, action, e.now);
       if (pet === s.pet) return s;
+      const acted = { ...s, acts: s.acts + 1 };
       if (action.type === 'pause') {
         // Unpausing carries the tick on from where it stopped.
-        return { ...s, pet, now: e.now, tickAt: s.pet.paused ? s.tickAt + (e.now - s.now) : s.tickAt };
+        return { ...acted, pet, now: e.now, tickAt: s.pet.paused ? s.tickAt + (e.now - s.now) : s.tickAt };
       }
-      if (action.type === 'sleep') return reply(s, pet, e.now, say(pet, pet.sleeping ? 'sleeping' : 'woke', e.roll));
+      if (action.type === 'sleep') return reply(acted, pet, e.now, say(pet, pet.sleeping ? 'sleeping' : 'woke', e.roll));
 
       const taste = action.type === 'feed' ? reaction(pet.seed, action.food) : null;
       const motion = { kind: taste === 'hates' ? 'shake' : 'bounce', count: s.motion.count + 1 } as const;
@@ -72,7 +75,7 @@ export function update(s: Session, e: Event): Session {
           : bonded(s.pet, pet) ? 'bonded'
             : taste === 'neutral' ? 'fed'
               : 'played';
-      return { ...reply(s, pet, e.now, say(pet, kind, e.roll, food), true), motion };
+      return { ...reply(acted, pet, e.now, say(pet, kind, e.roll, food), true), motion };
     }
   }
 }

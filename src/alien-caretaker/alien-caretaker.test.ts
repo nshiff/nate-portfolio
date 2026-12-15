@@ -218,6 +218,7 @@ describe('session', () => {
     expect(fed.motion).toEqual({ kind: 'bounce', count: 1 });
     // Refused during the cooldown: nothing changes.
     expect(update(fed, { type: 'act', action: PLAY, now: T0 + 1, roll: 0 })).toBe(fed);
+    expect(fed.acts).toBe(1);
     const yuck = update(fed, { type: 'act', action: feed(hates), now: T0 + TICK_MS, roll: 0 });
     expect(yuck.motion).toEqual({ kind: 'shake', count: 2 });
     expect(yuck.message).toMatch(/spits out/);
