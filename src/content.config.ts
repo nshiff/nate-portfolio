@@ -4,9 +4,9 @@ import { z } from 'astro/zod';
 import { CATEGORIES } from './categories';
 
 // One Markdown file per project: its home page card, its page, and its write-up.
-// The file name is the project id, and so the URL: 01.md is /project/01/.
+// The file name is the project id, and so the URL: turing-machine.md is /project/turing-machine/.
 const projects = defineCollection({
-  loader: glob({ pattern: '[0-9][0-9].md', base: './src/projects' }),
+  loader: glob({ pattern: '*.md', base: './src/projects' }),
   schema: z
     .object({
       title: z.string(),

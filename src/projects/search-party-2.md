@@ -11,7 +11,7 @@ demo: search-party-2
 frameClass: viz-container-21
 ---
 
-A Zork-like text adventure, and a rebuild of the original [Search Party](/project/20/).
+A Zork-like text adventure, and a rebuild of the original [Search Party](/project/search-party/).
 
 The original is a single script on a standalone page. 2.0 is a React component built into this page and is written in TypeScript. Rooms, items, and color zones are plain data, and the game itself is one pure function that takes the current state and a line of input and returns the output and the next state. The terminal component knows nothing about the game. Unit tests check the map and play through the game command by command.
 
