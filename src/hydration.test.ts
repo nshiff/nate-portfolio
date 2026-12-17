@@ -5,12 +5,11 @@ import type { FC } from 'react';
 import { hydrateRoot } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 import { AlienCaretaker2 } from './react-demos/alien-caretaker/AlienCaretaker2';
-import ColorToggle from './react-demos/color-toggle/ColorToggle';
 import { SearchParty2 } from './react-demos/search-party/SearchParty2';
 
 // The demos that components/Demo.astro prerenders (client:load). Each one's server HTML
 // must match its first browser render; React reports a mismatch via console.error.
-const DEMOS: Record<string, FC> = { AlienCaretaker2, ColorToggle, SearchParty2 };
+const DEMOS: Record<string, FC> = { AlienCaretaker2, SearchParty2 };
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

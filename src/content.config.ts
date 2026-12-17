@@ -31,7 +31,7 @@ const projects = defineCollection({
       iframe: z.object({ src: z.string(), title: z.string(), background: z.string().optional() }).optional(),
       /** A React component, by its name in components/Demo.astro */
       demo: z
-        .enum(['alien-caretaker-2', 'color-toggle', 'navigator-dashboard', 'search-party-2'])
+        .enum(['alien-caretaker-2', 'navigator-dashboard', 'search-party-2'])
         .optional(),
 
       /** Overrides for the box around the demo; an iframe's defaults to 60vh, at least 400px */
@@ -40,7 +40,6 @@ const projects = defineCollection({
           height: z.string(),
           minHeight: z.string(),
           background: z.string(),
-          border: z.string(),
         })
         .partial()
         .optional(),

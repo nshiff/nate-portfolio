@@ -16,7 +16,6 @@ export const redirects = {
   '/project/18/': '/project/space-filling-curves/',
   '/project/20/': '/project/search-party/',
   '/project/21/': '/project/search-party-2/',
-  '/project/23/': '/project/color-toggle/',
   '/project/24/': '/project/stable-fluids-2/',
   '/project/25/': '/project/nexus-live-wallpaper/',
   '/project/26/': '/project/alien-caretaker-2/',

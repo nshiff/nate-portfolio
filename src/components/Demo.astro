@@ -2,7 +2,6 @@
 // The React demos. Only a page that shows one sends React to the browser.
 import type { CollectionEntry } from 'astro:content';
 import { AlienCaretaker2 } from '../react-demos/alien-caretaker/AlienCaretaker2';
-import ColorToggle from '../react-demos/color-toggle/ColorToggle';
 import NavigatorDashboard from '../react-demos/navigator-dashboard/NavigatorDashboard';
 import { SearchParty2 } from '../react-demos/search-party/SearchParty2';
 
@@ -11,7 +10,6 @@ const { name } = Astro.props;
 ---
 
 {name === 'alien-caretaker-2' && <AlienCaretaker2 client:load />}
-{name === 'color-toggle' && <ColorToggle client:load />}
 {name === 'search-party-2' && <SearchParty2 client:load />}
 {name === 'navigator-dashboard' && (
   <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column' }}>
