@@ -24,14 +24,14 @@ const projects = defineCollection({
       background: z.string(),
 
       tags: z.array(z.string()),
-      /** Repo path of the demo's source, e.g. 'public/demo/fortune.html' or 'src/react-demos/web-audio' */
+      /** Repo path of the demo's source, e.g. 'public/demo/fortune.html' or 'src/react-demos/search-party' */
       source: z.string().optional(),
 
       /** A self-contained page in public/demo/, the usual case */
       iframe: z.object({ src: z.string(), title: z.string(), background: z.string().optional() }).optional(),
       /** A React component, by its name in components/Demo.astro */
       demo: z
-        .enum(['alien-caretaker-2', 'color-toggle', 'navigator-dashboard', 'search-party-2', 'web-audio'])
+        .enum(['alien-caretaker-2', 'color-toggle', 'navigator-dashboard', 'search-party-2'])
         .optional(),
 
       /** Overrides for the box around the demo; an iframe's defaults to 60vh, at least 400px */

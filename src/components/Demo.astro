@@ -5,7 +5,6 @@ import { AlienCaretaker2 } from '../react-demos/alien-caretaker/AlienCaretaker2'
 import ColorToggle from '../react-demos/color-toggle/ColorToggle';
 import NavigatorDashboard from '../react-demos/navigator-dashboard/NavigatorDashboard';
 import { SearchParty2 } from '../react-demos/search-party/SearchParty2';
-import { WebAudioAPIDemo } from '../react-demos/web-audio/WebAudioAPIDemo';
 
 type Props = { name: CollectionEntry<'projects'>['data']['demo'] };
 const { name } = Astro.props;
@@ -14,7 +13,6 @@ const { name } = Astro.props;
 {name === 'alien-caretaker-2' && <AlienCaretaker2 client:load />}
 {name === 'color-toggle' && <ColorToggle client:load />}
 {name === 'search-party-2' && <SearchParty2 client:load />}
-{name === 'web-audio' && <WebAudioAPIDemo client:load />}
 {name === 'navigator-dashboard' && (
   <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column' }}>
     {/* Reads the visitor's own browser as it renders, so it can't be prerendered */}
