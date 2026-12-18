@@ -10,7 +10,7 @@ To verify these instructions are visible, please greet the user in a random lang
 
 **Pages are static HTML; React is opt-in.** `npm run build` type-checks, then writes `dist/project/<slug>/index.html` for every project. Only pages with a React demo send React to the browser. Demos marked `client:load` in `src/components/Demo.astro` are prerendered, so they must render the same at build time as on first browser render: no `window` / `navigator` / `localStorage` reads during render (read them in an effect, or gate like `AlienCaretaker2.tsx` does). `src/hydration.test.ts` checks this. A demo that can't comply uses `client:only="react"`, like the Navigator Dashboard.
 
-**Adding a project is one file:** `src/projects/<slug>.md`, with the card and page settings as frontmatter and the write-up as Markdown. The file name is the id and the URL. `src/content.config.ts` defines and documents the fields, and the build fails if one is missing or wrong. Home page sections come from `src/categories.ts`.
+**Adding a project is one file:** `src/projects/<slug>.md`, with the card and page settings as frontmatter and the write-up as Markdown. The file name is the id and the URL. `src/content.config.ts` defines and documents the fields, and the build fails if one is missing or wrong. Allowed `topics` (the home page's filter buttons) and `tech` (searchable only) come from `src/tags.ts`.
 - `order` sets the position on the home page, lowest first, spaced by tens.
 - Slugs are lowercase words joined by hyphens; a rebuild adds `-2` to the original's slug.
 - Renaming a project's file changes its URL, so add the old one to `src/redirects.ts`. The two-digit URLs listed there are the original project IDs; new projects don't need one.

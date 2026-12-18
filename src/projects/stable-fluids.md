@@ -1,12 +1,12 @@
 ---
 title: Stable Fluids
 description: "An interactive real-time fluid simulation built with p5.js, based on Jos Stam's Stable Fluids paper."
-category: Science
-order: 10
+order: 40
 emoji: '🌊'
 emojiSize: 2rem
 background: 'linear-gradient(45deg, #050505, #1a1a2e)'
-tags: [p5.js, JavaScript]
+topics: [Physics, Simulation]
+tech: [p5.js]
 source: public/demo/stable-fluids.html
 iframe:
   src: /demo/stable-fluids.html

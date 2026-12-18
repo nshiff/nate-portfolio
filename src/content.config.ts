@@ -1,7 +1,7 @@
 import { defineCollection } from 'astro:content';
 import { glob } from 'astro/loaders';
 import { z } from 'astro/zod';
-import { CATEGORIES } from './categories';
+import { TECH, TOPICS } from './tags';
 
 // One Markdown file per project: its home page card, its page, and its write-up.
 // The file name is the project id, and so the URL: turing-machine.md is /project/turing-machine/.
@@ -13,17 +13,16 @@ const projects = defineCollection({
       /** The page's own heading, when it differs from the card's title */
       heading: z.string().optional(),
       description: z.string(),
-      category: z.enum(CATEGORIES),
       /** Position on the home page, lowest first. Spaced by tens to leave room between. */
       order: z.number(),
-      featured: z.boolean().optional(),
 
       emoji: z.string(),
       emojiSize: z.string().optional(),
       emojiStyle: z.record(z.string(), z.string()).optional(),
       background: z.string(),
 
-      tags: z.array(z.string()),
+      topics: z.array(z.enum(TOPICS)).nonempty(),
+      tech: z.array(z.enum(TECH)).nonempty(),
       /** Repo path of the demo's source, e.g. 'public/demo/fortune.html' or 'src/react-demos/search-party' */
       source: z.string().optional(),
 

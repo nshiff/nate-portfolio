@@ -1,11 +1,11 @@
 ---
 title: Monte Carlo Pi Estimation
 description: A high-performance visual simulation estimating Pi by randomly scattering points.
-category: Mathematics
-order: 90
+order: 100
 emoji: '🥧'
 background: 'linear-gradient(135deg, #1e1e1e 0%, #121212 100%)'
-tags: [HTML Canvas, Vanilla JS, Mathematics]
+topics: [Simulation, Math]
+tech: [Canvas 2D]
 source: public/demo/monte-carlo-pi.html
 iframe:
   src: /demo/monte-carlo-pi.html

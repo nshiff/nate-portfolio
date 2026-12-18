@@ -1,11 +1,11 @@
 ---
 title: Search Party
 description: A Zork-like text adventure.
-category: Miscellaneous
-order: 190
+order: 180
 emoji: '🖥️'
 background: 'linear-gradient(135deg, #05080a 0%, #0d1f16 100%)'
-tags: [Zork-like, Text Adventure, JavaScript]
+topics: [Games, Retro]
+tech: [HTML/CSS]
 iframe:
   src: /demo/zork-roguelike/index.html
   title: Search Party Demo

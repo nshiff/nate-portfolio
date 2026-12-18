@@ -2,8 +2,7 @@
 title: Turing Machine
 heading: Turing Machine Simulator
 description: An interactive visualization of a Turing Machine, featuring state transitions and an animated tape execution.
-category: Mathematics
-order: 50
+order: 70
 emoji: '[ q0 ]'
 emojiSize: 2.5rem
 emojiStyle:
@@ -11,7 +10,8 @@ emojiStyle:
   color: '#3C3489'
   fontWeight: bold
 background: 'linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%)'
-tags: [HTML5, JavaScript]
+topics: [Math, Algorithms]
+tech: [HTML/CSS]
 source: public/demo/turing-machine.html
 iframe:
   src: /demo/turing-machine.html

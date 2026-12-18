@@ -1,11 +1,11 @@
 ---
 title: Noise Visualizer
 description: An interactive gallery of procedural generation noise algorithms like Perlin and Worley noise.
-category: Mathematics
-order: 100
+order: 110
 emoji: '🌌'
 background: 'linear-gradient(135deg, #0f1520 0%, #000000 100%)'
-tags: [HTML Canvas, Procedural Generation, Algorithms]
+topics: [Math, Algorithms]
+tech: [Canvas 2D]
 source: public/demo/noise-visualizer.html
 iframe:
   src: /demo/noise-visualizer.html

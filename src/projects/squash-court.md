@@ -1,11 +1,11 @@
 ---
 title: Squash Court
 description: A slingshot physics game. Fling goggled squashes at forts full of garden gnomes, with 8-bit sound.
-category: Miscellaneous
-order: 230
+order: 210
 emoji: '🎃'
 background: 'linear-gradient(135deg, #3d9be6 0%, #74b356 100%)'
-tags: [Game, Physics, Canvas, Web Audio API]
+topics: [Physics, Games]
+tech: [Canvas 2D, Planck.js, Web Audio API]
 source: public/demo/squash-court.html
 iframe:
   src: /demo/squash-court.html

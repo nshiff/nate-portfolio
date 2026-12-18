@@ -1,11 +1,11 @@
 ---
 title: Navigator Dashboard
 description: "A real-time dashboard visualizing system metrics exposed by the browser's navigator APIs."
-category: Browser APIs
 order: 130
 emoji: '💻'
 background: 'linear-gradient(135deg, #0f172a 0%, #164e63 100%)'
-tags: [React, Browser APIs]
+topics: [Browser APIs]
+tech: [React]
 source: src/react-demos/navigator-dashboard/NavigatorDashboard.jsx
 demo: navigator-dashboard
 frameClass: viz-container-10

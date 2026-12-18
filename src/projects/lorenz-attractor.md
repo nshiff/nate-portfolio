@@ -1,11 +1,11 @@
 ---
 title: Lorenz Attractor
 description: An interactive 3D visualization of the Lorenz Attractor chaos theory mathematical model.
-category: Science
-order: 20
+order: 50
 emoji: '🦋'
 background: 'linear-gradient(135deg, #080a10 0%, #1e2330 100%)'
-tags: [HTML5 Canvas, JavaScript]
+topics: [Physics, Math]
+tech: [Canvas 2D]
 source: public/demo/lorenz-attractor.html
 iframe:
   src: /demo/lorenz-attractor.html

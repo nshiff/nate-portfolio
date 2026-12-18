@@ -3,9 +3,12 @@ import type { CollectionEntry } from 'astro:content';
 
 type Props = { project: CollectionEntry<'projects'> };
 const { id, data: project } = Astro.props.project;
+
+// Read by the home page's filter script
+const searchText = [project.title, project.description, ...project.topics, ...project.tech].join(' ').toLowerCase();
 ---
 
-<a href={`/project/${id}/`} class="card card-link">
+<a href={`/project/${id}/`} class="card card-link" data-topics={JSON.stringify(project.topics)} data-search={searchText}>
   <div class="card-image-wrapper" style={{ background: project.background }}>
     <span style={{ fontSize: project.emojiSize ?? '3rem', zIndex: 10, ...project.emojiStyle }}>{project.emoji}</span>
   </div>

@@ -1,12 +1,11 @@
 ---
 title: TI-83 Fortune Teller
 description: A retro TI-83 calculator styled Magic 8-Ball program built with HTML, CSS, and jQuery.
-category: Miscellaneous
-order: 140
-featured: true
+order: 30
 emoji: '🔮'
 background: 'linear-gradient(135deg, #8ba888 0%, #363a3f 100%)'
-tags: [HTML/CSS, jQuery]
+topics: [Retro]
+tech: [HTML/CSS, jQuery]
 source: public/demo/fortune.html
 iframe:
   src: /demo/fortune.html

@@ -1,11 +1,11 @@
 ---
 title: Search Party 2.0
 description: A Zork-like text adventure, rebuilt in React.
-category: Miscellaneous
-order: 200
+order: 190
 emoji: '⌨️'
 background: 'linear-gradient(135deg, #05080a 0%, #0d1a1f 100%)'
-tags: [Zork-like, Text Adventure, React]
+topics: [Games, Retro]
+tech: [React]
 source: src/react-demos/search-party
 demo: search-party-2
 frameClass: viz-container-21

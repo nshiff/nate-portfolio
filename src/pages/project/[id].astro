@@ -9,7 +9,7 @@ export async function getStaticPaths() {
 }
 
 const { project } = Astro.props;
-const { title, heading, description, tags, source, iframe, demo, frame, frameClass } = project.data;
+const { title, heading, description, topics, tech, source, iframe, demo, frame, frameClass } = project.data;
 const { Content } = await render(project);
 
 // Files are linked as blob/, folders as tree/
@@ -31,7 +31,8 @@ const sourceUrl =
       <h1>{heading ?? title}</h1>
 
       <div class="tags">
-        {tags.map((tag) => <span class="tag">{tag}</span>)}
+        {topics.map((topic) => <a class="tag" href={`/?${new URLSearchParams({ topic })}`}>{topic}</a>)}
+        {tech.map((name) => <span class="tag tech">{name}</span>)}
       </div>
 
       <div class="write-up">
@@ -96,6 +97,16 @@ const sourceUrl =
     color: var(--accent-color);
     border-radius: 999px;
     font-size: 0.875rem;
+  }
+
+  a.tag:hover {
+    text-decoration: underline;
+  }
+
+  .tech {
+    background: none;
+    box-shadow: inset 0 0 0 1px var(--border-color);
+    color: var(--text-secondary);
   }
 
   .write-up {

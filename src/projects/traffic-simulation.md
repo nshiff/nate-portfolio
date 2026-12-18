@@ -1,11 +1,11 @@
 ---
 title: Traffic Simulation
 description: An interactive roundabout traffic simulation featuring autonomous agents.
-category: Miscellaneous
-order: 170
+order: 160
 emoji: '🚗'
 background: 'linear-gradient(135deg, #6B9E5A 0%, #4A4D54 100%)'
-tags: [p5.js, Simulation]
+topics: [Simulation]
+tech: [p5.js]
 source: public/demo/traffic-sim.html
 iframe:
   src: /demo/traffic-sim.html

@@ -1,11 +1,11 @@
 ---
 title: Space-Filling Curves
 description: An interactive visualization of Hilbert, Peano, and Moore space-filling curves across multiple iterations.
-category: Mathematics
-order: 180
+order: 170
 emoji: '〽️'
 background: 'linear-gradient(135deg, #0F1115 0%, #1a1f2e 100%)'
-tags: [Mathematics, Canvas, JavaScript]
+topics: [Math, Algorithms]
+tech: [Canvas 2D]
 iframe:
   src: /demo/space-filling.html
   title: Space-Filling Curves Demo

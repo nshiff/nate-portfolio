@@ -1,12 +1,11 @@
 ---
 title: Stable Fluids 2.0
 description: A GPU-accelerated fluid simulation, rebuilt mobile-first with adaptive WebGL quality scaling.
-category: Science
-order: 30
-featured: true
+order: 10
 emoji: '🌀'
 background: 'linear-gradient(135deg, #001529 0%, #0b6e8a 100%)'
-tags: [WebGL, Mobile-first]
+topics: [Physics, Simulation]
+tech: [WebGL]
 source: public/demo/fluid-simulation.html
 iframe:
   src: /demo/fluid-simulation.html

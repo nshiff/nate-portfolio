@@ -1,11 +1,11 @@
 ---
 title: Towers of Hanoi
 description: An interactive playable visualization and automated solver for the classic mathematical puzzle.
-category: Mathematics
-order: 80
+order: 90
 emoji: '🗼'
 background: 'linear-gradient(135deg, #0f3460 0%, #1a1a2e 100%)'
-tags: [HTML/CSS, Vanilla JS, Algorithms]
+topics: [Math, Algorithms, Games]
+tech: [HTML/CSS]
 source: public/demo/towers-of-hanoi.html
 iframe:
   src: /demo/towers-of-hanoi.html

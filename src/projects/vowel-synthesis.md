@@ -1,11 +1,11 @@
 ---
 title: Vowel Synthesis Demo
 description: Drag around a map of the mouth to make vowels, then let the same voice sing "Clementine".
-category: Browser APIs
-order: 125
+order: 120
 emoji: '👄'
 background: 'linear-gradient(135deg, #262c31 0%, #ff6b4a 100%)'
-tags: [Web Audio API, Speech synthesis, JavaScript]
+topics: [Browser APIs]
+tech: [Web Audio API, SVG]
 source: public/demo/vowel-synthesis.html
 iframe:
   src: /demo/vowel-synthesis.html

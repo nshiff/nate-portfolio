@@ -1,11 +1,11 @@
 ---
 title: Alien Caretaker
 description: A virtual pet simulation featuring procedurally generated SVG aliens.
-category: Miscellaneous
-order: 150
+order: 140
 emoji: '👽'
 background: 'linear-gradient(135deg, #0d0d14 0%, #a78bfa 100%)'
-tags: [HTML/CSS, Vanilla JS, SVG]
+topics: [Games]
+tech: [SVG]
 source: public/demo/alien-caretaker.html
 iframe:
   src: /demo/alien-caretaker.html

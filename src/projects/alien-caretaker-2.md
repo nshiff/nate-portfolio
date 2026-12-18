@@ -1,11 +1,11 @@
 ---
 title: Alien Caretaker 2.0
 description: A virtual pet with procedurally generated SVG aliens, rebuilt in React. Learn its tastes and earn its trust.
-category: Miscellaneous
-order: 160
+order: 150
 emoji: '🛸'
 background: 'linear-gradient(135deg, #0d0d14 0%, #34d399 100%)'
-tags: [Virtual Pet, SVG, React]
+topics: [Games]
+tech: [React, SVG]
 source: src/react-demos/alien-caretaker
 demo: alien-caretaker-2
 ---

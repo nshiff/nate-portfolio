@@ -1,11 +1,11 @@
 ---
 title: Galton Board Simulation
 description: An interactive physics simulation of a Galton Board demonstrating the Central Limit Theorem.
-category: Mathematics
-order: 70
+order: 80
 emoji: '🎯'
 background: 'linear-gradient(135deg, #0f172a 0%, #020617 100%)'
-tags: [HTML Canvas, JavaScript]
+topics: [Physics, Simulation, Math]
+tech: [Canvas 2D, jQuery]
 source: public/demo/galton-board.html
 iframe:
   src: /demo/galton-board.html

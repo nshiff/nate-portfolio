@@ -1,11 +1,11 @@
 ---
 title: "Maxwell's Demon"
 description: An interactive simulation exploring entropy and the second law of thermodynamics.
-category: Science
-order: 40
+order: 60
 emoji: '👹'
 background: 'linear-gradient(135deg, #cc2b5e 0%, #753a88 100%)'
-tags: [HTML5 Canvas, jQuery]
+topics: [Physics, Simulation]
+tech: [Canvas 2D, jQuery]
 source: public/demo/maxwells-demon.html
 iframe:
   src: /demo/maxwells-demon.html
