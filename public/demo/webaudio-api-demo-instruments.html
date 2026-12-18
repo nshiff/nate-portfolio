@@ -14,23 +14,19 @@
             --line: #4a4560;
             --text: #eceaf3;
             --muted: #aaa5bd;
-            --signal: #ff7a6b;
+            --signal: #7df0a0;
         }
 
         body[data-instrument="arcade"] {
             --signal: #ffd93b;
         }
 
+        body[data-instrument="nes"] {
+            --signal: #ff7a6b;
+        }
+
         body[data-instrument="voice"] {
             --signal: #ff9ecb;
-        }
-
-        body[data-instrument="techno"] {
-            --signal: #7df0a0;
-        }
-
-        body[data-instrument="noise"] {
-            --signal: #7fd4ff;
         }
 
         * {
@@ -53,10 +49,6 @@
         body>* {
             width: 100%;
             max-width: 560px;
-        }
-
-        [hidden] {
-            display: none !important;
         }
 
         button:focus-visible,
@@ -127,20 +119,6 @@
             font-size: 13px;
         }
 
-        #variants {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 0 20px;
-        }
-
-        #variants label {
-            min-height: 44px;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            cursor: pointer;
-        }
-
         .controls {
             display: flex;
             flex-wrap: wrap;
@@ -194,11 +172,6 @@
         <div id="instruments"></div>
     </fieldset>
 
-    <fieldset id="variantGroup">
-        <legend>Variation</legend>
-        <div id="variants"></div>
-    </fieldset>
-
     <script>
         // ---------- Scheduling ahead ----------
 
@@ -233,6 +206,16 @@
             };
         }
 
+        // ---------- Raw noise ----------
+
+        /** Two seconds of full-strength white noise, the raw material for consonants and drums. */
+        function noiseBuffer(ctx) {
+            const buffer = new AudioBuffer({ length: ctx.sampleRate * 2, sampleRate: ctx.sampleRate });
+            const samples = buffer.getChannelData(0);
+            for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+            return buffer;
+        }
+
         // ---------- Notes ----------
 
         const midiHz = (midi) => 440 * 2 ** ((midi - 69) / 12);
@@ -249,6 +232,264 @@
             return Array.from({ length }, (_, age) => name === '-' ? null : [midiHz(noteMidi(name)), age, length]);
         });
 
+        // ---------- Techno: improvised one bar at a time ----------
+
+        const TECHNO_STEP = 60 / 132 / 4; // a sixteenth note
+        const TECHNO_ROOT = 33; // A1
+        // Four bars each, round and round
+        const SECTIONS = [
+            { kick: true, bass: true },
+            { kick: true, bass: true, hats: true },
+            { kick: true, bass: true, hats: true, clap: true },
+            { kick: true, bass: true, hats: true, clap: true, stabs: true },
+            { bass: true, stabs: true },
+            { kick: true, bass: true, hats: true, clap: true, stabs: true },
+        ];
+        const STAB_RHYTHMS = [[3, 6, 11], [0, 3, 6, 10], [2, 7, 10], [6, 14]];
+        const pick = (list) => list[Math.floor(Math.random() * list.length)];
+
+        const bassStep = () => ({
+            on: Math.random() < 0.72,
+            semitone: pick([0, 0, 0, 0, 3, 5, 7, 10, 12, 12]),
+            accent: Math.random() < 0.3,
+            slide: Math.random() < 0.25,
+        });
+
+        function playTechno(ctx, out) {
+            const sources = sourceList();
+            const noise = noiseBuffer(ctx);
+
+            // Everything but the drums ducks under each kick, for the pumping feel
+            const pump = new GainNode(ctx);
+            pump.connect(out);
+
+            const bassOsc = new OscillatorNode(ctx, { type: 'sawtooth', frequency: midiHz(TECHNO_ROOT) });
+            const squelch = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 300, Q: 16 });
+            const bassLevel = new GainNode(ctx, { gain: 0 });
+            bassOsc.connect(squelch).connect(bassLevel).connect(pump);
+            sources.start(bassOsc, 0);
+
+            const stabFilter = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 1800, Q: 3 });
+            const echo = new DelayNode(ctx, { delayTime: TECHNO_STEP * 3 });
+            const feedback = new GainNode(ctx, { gain: 0.45 });
+            stabFilter.connect(pump);
+            stabFilter.connect(feedback).connect(echo).connect(pump);
+            echo.connect(feedback);
+
+            // A level that jumps up, then dies away
+            const hit = (at, level, seconds, to) => {
+                const node = new GainNode(ctx, { gain: 0 });
+                node.gain.setValueAtTime(level, at);
+                node.gain.exponentialRampToValueAtTime(0.001, at + seconds);
+                node.connect(to);
+                return node;
+            };
+            const kick = (at) => {
+                const osc = new OscillatorNode(ctx);
+                osc.frequency.setValueAtTime(170, at);
+                osc.frequency.exponentialRampToValueAtTime(46, at + 0.09);
+                osc.connect(hit(at, 0.75, 0.32, out));
+                sources.start(osc, at, at + 0.35);
+                pump.gain.setTargetAtTime(0.25, at, 0.004);
+                pump.gain.setTargetAtTime(1, at + 0.05, 0.07);
+            };
+            const burst = (at, type, hz, level, seconds) => {
+                const source = new AudioBufferSourceNode(ctx, { buffer: noise, loop: true });
+                source.connect(new BiquadFilterNode(ctx, { type, frequency: hz })).connect(hit(at, level, seconds, out));
+                sources.start(source, at, at + seconds);
+            };
+            const stab = (at, transpose) => {
+                const envelope = hit(at, 0.08, 0.22, stabFilter);
+                for (const semitone of [0, 3, 7, 10]) {
+                    const osc = new OscillatorNode(ctx, {
+                        type: 'sawtooth',
+                        frequency: midiHz(TECHNO_ROOT + 24 + semitone + transpose),
+                        detune: Math.random() * 16 - 8,
+                    });
+                    osc.connect(envelope);
+                    sources.start(osc, at, at + 0.25);
+                }
+            };
+            const playBassStep = ({ on, semitone, accent, slide }, at, openness) => {
+                if (!on) return;
+                const hz = midiHz(TECHNO_ROOT + semitone);
+                if (slide) bassOsc.frequency.setTargetAtTime(hz, at, 0.03);
+                else bassOsc.frequency.setValueAtTime(hz, at);
+                const closed = 180 * 4 ** openness;
+                squelch.frequency.setTargetAtTime(closed * (accent ? 7 : 4), at, 0.004);
+                squelch.frequency.setTargetAtTime(closed, at + 0.02, accent ? 0.07 : 0.04);
+                bassLevel.gain.setTargetAtTime(accent ? 0.3 : 0.2, at, 0.003);
+                bassLevel.gain.setTargetAtTime(0, at + TECHNO_STEP * (slide ? 0.95 : 0.6), 0.012);
+            };
+
+            const riff = Array.from({ length: 16 }, bassStep);
+            riff[0] = { on: true, semitone: 0, accent: true, slide: false };
+            let bar = 0, stabSteps = STAB_RHYTHMS[0], transpose = 0;
+
+            const stopQueue = keepAhead(ctx, (at) => {
+                const layers = SECTIONS[Math.floor(bar / 4) % SECTIONS.length];
+                if (bar && bar % 4 === 0) {
+                    // Change a few notes at a time, so that the riff evolves but stays familiar
+                    for (let i = 0; i < 3; i++) riff[1 + Math.floor(Math.random() * 15)] = bassStep();
+                    stabSteps = pick(STAB_RHYTHMS);
+                    transpose = pick([0, 0, 3, 5]);
+                }
+                for (let step = 0; step < 16; step++) {
+                    const t = at + step * TECHNO_STEP;
+                    if (layers.kick && step % 4 === 0) kick(t);
+                    if (layers.clap && step % 8 === 4) {
+                        burst(t, 'bandpass', 1500, 0.3, 0.03);
+                        burst(t + 0.02, 'bandpass', 1500, 0.5, 0.16);
+                    }
+                    if (layers.hats) {
+                        if (step % 4 === 2) burst(t, 'highpass', 8000, 0.16, 0.16);
+                        else burst(t, 'highpass', 9500, 0.04 + Math.random() * 0.05, 0.04);
+                    }
+                    // The filter opens and closes over 16 bars
+                    const openness = 0.5 - 0.5 * Math.cos(((bar + step / 16) / 16) * 2 * Math.PI);
+                    if (layers.bass) playBassStep(riff[step], t, openness);
+                    if (layers.stabs && stabSteps.includes(step)) stab(t, transpose);
+                }
+                bar++;
+                return at + 16 * TECHNO_STEP;
+            });
+            return (when) => {
+                stopQueue();
+                sources.stop(when);
+            };
+        }
+
+        // ---------- Arcade: a game nobody is playing, made up as it goes ----------
+
+        /* Modelled on the sound hardware of 1980 maze games: three voices, each looping a waveform of
+           32 steps with 16 levels, and everything updated 60 times a second.
+           A scene gives a length in frames and voices: frame => [hz, volume 0-15, wave] (or 0 for silence) */
+        const drawWave = (shape) => {
+            const points = Array.from({ length: 32 }, (_, i) => shape((i / 32) * 2 * Math.PI));
+            const peak = Math.max(...points.map(Math.abs));
+            return points.map((v) => Math.round((v / peak) * 7.5 + 7.5) / 7.5 - 1);
+        };
+        const CHIP_RATE = 44100; // for both the arcade and NES renderers
+        const ARCADE_WAVES = {
+            round: drawWave((x) => Math.sin(x)),
+            reedy: drawWave((x) => Math.sin(x) + 0.6 * Math.sin(2 * x) + 0.5 * Math.sin(3 * x)),
+            hollow: drawWave((x) => Math.sin(x) + 0.5 * Math.sin(3 * x) + 0.3 * Math.sin(5 * x)),
+        };
+
+        function renderArcade({ frames, voices }) {
+            const OVERSAMPLE = 2;
+            const perFrame = CHIP_RATE / 60;
+            const out = new Float32Array(Math.floor(frames * perFrame));
+            for (const voice of voices) {
+                let phase = 0;
+                for (let f = 0; f < frames; f++) {
+                    const settings = voice(f);
+                    if (!settings) continue;
+                    const [hz, volume, name] = settings;
+                    const wave = ARCADE_WAVES[name];
+                    const level = (Math.max(0, Math.round(volume)) / 15) * 0.22 / OVERSAMPLE;
+                    const step = hz / (CHIP_RATE * OVERSAMPLE);
+                    const end = Math.min(out.length, Math.floor((f + 1) * perFrame));
+                    for (let i = Math.floor(f * perFrame); i < end; i++) {
+                        for (let k = 0; k < OVERSAMPLE; k++) {
+                            phase = (phase + step) % 1;
+                            out[i] += wave[Math.floor(phase * 32)] * level;
+                        }
+                    }
+                }
+            }
+            return out;
+        }
+
+        const FANFARE = {
+            lead: 'G4:2 C5:2 E5:2 C5:2 G5:4 E5:2 -:2 A4:2 D5:2 F5:2 D5:2 A5:4 F5:2 -:2 '
+                + 'G5:2 F5:2 E5:2 D5:2 E5:2 C5:2 A4:2 B4:2 C5:2 G5:2 C6:6 -:6',
+            bass: 'C3:4 G2:4 C3:4 G2:4 D3:4 A2:4 D3:4 A2:4 G2:4 B2:4 C3:4 G2:4 C3:2 G2:2 C3:6 -:6',
+        };
+        function fanfare() {
+            const lead = readNotes(FANFARE.lead, 5);
+            const bass = readNotes(FANFARE.bass, 5);
+            return {
+                frames: lead.length,
+                voices: [
+                    (f) => lead[f] && [lead[f][0], 13 - lead[f][1] * 0.4, 'reedy'],
+                    (f) => bass[f] && [bass[f][0], 14 - bass[f][1] * 0.5, 'hollow'],
+                ],
+            };
+        }
+
+        // Up then down, 20 frames a pair, with gaps where the maze has no dots left
+        function chomps(frames) {
+            const eating = Array.from({ length: Math.ceil(frames / 20) }, () => Math.random() < 0.8);
+            return (f) => {
+                const age = f % 10;
+                if (!eating[Math.floor(f / 20)] || age > 6) return 0;
+                return [f % 20 < 10 ? 220 + age * 80 : 700 - age * 80, 12, 'hollow'];
+            };
+        }
+
+        // The siren climbs a little with each round
+        function chase(round) {
+            const frames = 60 * (5 + Math.floor(Math.random() * 4));
+            const period = 34 - round * 4;
+            const siren = (f) => {
+                const sweep = 1 - Math.abs((f % period) / period * 2 - 1);
+                return [(360 + sweep * 380) * 1.12 ** round, 6, 'round'];
+            };
+            return { frames, voices: [siren, chomps(frames)] };
+        }
+
+        // The tables turn: a low throb, with a rising whoop for each ghost caught
+        function powerUp() {
+            const frames = 60 * 5;
+            const catches = [50, 120, 190, 250].filter(() => Math.random() < 0.6);
+            const whoop = (f) => {
+                const start = catches.find((c) => f >= c && f < c + 32);
+                return start === undefined ? 0 : [260 * 1.055 ** (f - start), 13, 'reedy'];
+            };
+            return { frames, voices: [(f) => [130 + (f % 8) * 22, 8, 'reedy'], chomps(frames), whoop] };
+        }
+
+        function caught() {
+            const fall = (f) => {
+                if (f < 20) return 0;
+                if (f < 110) return [900 * 0.982 ** (f - 20) * (1 + 0.25 * Math.sin(f * 0.55)), 13, 'round'];
+                return f < 134 && f % 12 < 8 ? [180 + (f % 12) * 60, 12, 'round'] : 0;
+            };
+            return { frames: 190, voices: [fall] };
+        }
+
+        function* arcadeGame() {
+            while (true) {
+                yield fanfare();
+                const rounds = 1 + Math.floor(Math.random() * 3);
+                for (let round = 0; round < rounds; round++) {
+                    yield chase(round);
+                    yield powerUp();
+                }
+                yield chase(rounds);
+                yield caught();
+            }
+        }
+
+        function playArcade(ctx, out) {
+            const game = arcadeGame();
+            const sources = sourceList();
+            const stopQueue = keepAhead(ctx, (at) => {
+                const samples = renderArcade(game.next().value);
+                const buffer = new AudioBuffer({ length: samples.length, sampleRate: CHIP_RATE });
+                buffer.copyToChannel(samples, 0);
+                const source = new AudioBufferSourceNode(ctx, { buffer });
+                source.connect(out);
+                sources.start(source, at);
+                return at + buffer.duration;
+            });
+            return (when) => {
+                stopQueue();
+                sources.stop(when);
+            };
+        }
+
         // ---------- NES: a score rendered once through a software sound chip ----------
 
         /* Modelled on the NES's: two pulse channels with four duty cycles, a 32-step triangle, a 15-bit
@@ -256,7 +497,6 @@
            everything updated 60 times a second. Shares its design with squash-court.html.
            A song gives a length in frames and, per channel, frame => settings (or 0 for silence):
              a, b: [hz, volume 0-15, duty 0-3]   t: hz   n: [period 0-15, volume 0-15] */
-        const CHIP_RATE = 44100;
         function renderChip({ frames, a, b, t, n }) {
             const CPU = 1789773;
             const OVERSAMPLE = 4;
@@ -387,136 +627,6 @@
             source.connect(new GainNode(ctx, { gain: 1.6 })).connect(out);
             source.start();
             return (when) => source.stop(when);
-        }
-
-        // ---------- Arcade: a game nobody is playing, made up as it goes ----------
-
-        /* Modelled on the sound hardware of 1980 maze games: three voices, each looping a waveform of
-           32 steps with 16 levels, and everything updated 60 times a second.
-           A scene gives a length in frames and voices: frame => [hz, volume 0-15, wave] (or 0 for silence) */
-        const drawWave = (shape) => {
-            const points = Array.from({ length: 32 }, (_, i) => shape((i / 32) * 2 * Math.PI));
-            const peak = Math.max(...points.map(Math.abs));
-            return points.map((v) => Math.round((v / peak) * 7.5 + 7.5) / 7.5 - 1);
-        };
-        const ARCADE_WAVES = {
-            round: drawWave((x) => Math.sin(x)),
-            reedy: drawWave((x) => Math.sin(x) + 0.6 * Math.sin(2 * x) + 0.5 * Math.sin(3 * x)),
-            hollow: drawWave((x) => Math.sin(x) + 0.5 * Math.sin(3 * x) + 0.3 * Math.sin(5 * x)),
-        };
-
-        function renderArcade({ frames, voices }) {
-            const OVERSAMPLE = 2;
-            const perFrame = CHIP_RATE / 60;
-            const out = new Float32Array(Math.floor(frames * perFrame));
-            for (const voice of voices) {
-                let phase = 0;
-                for (let f = 0; f < frames; f++) {
-                    const settings = voice(f);
-                    if (!settings) continue;
-                    const [hz, volume, name] = settings;
-                    const wave = ARCADE_WAVES[name];
-                    const level = (Math.max(0, Math.round(volume)) / 15) * 0.22 / OVERSAMPLE;
-                    const step = hz / (CHIP_RATE * OVERSAMPLE);
-                    const end = Math.min(out.length, Math.floor((f + 1) * perFrame));
-                    for (let i = Math.floor(f * perFrame); i < end; i++) {
-                        for (let k = 0; k < OVERSAMPLE; k++) {
-                            phase = (phase + step) % 1;
-                            out[i] += wave[Math.floor(phase * 32)] * level;
-                        }
-                    }
-                }
-            }
-            return out;
-        }
-
-        const FANFARE = {
-            lead: 'G4:2 C5:2 E5:2 C5:2 G5:4 E5:2 -:2 A4:2 D5:2 F5:2 D5:2 A5:4 F5:2 -:2 '
-                + 'G5:2 F5:2 E5:2 D5:2 E5:2 C5:2 A4:2 B4:2 C5:2 G5:2 C6:6 -:6',
-            bass: 'C3:4 G2:4 C3:4 G2:4 D3:4 A2:4 D3:4 A2:4 G2:4 B2:4 C3:4 G2:4 C3:2 G2:2 C3:6 -:6',
-        };
-        function fanfare() {
-            const lead = readNotes(FANFARE.lead, 5);
-            const bass = readNotes(FANFARE.bass, 5);
-            return {
-                frames: lead.length,
-                voices: [
-                    (f) => lead[f] && [lead[f][0], 13 - lead[f][1] * 0.4, 'reedy'],
-                    (f) => bass[f] && [bass[f][0], 14 - bass[f][1] * 0.5, 'hollow'],
-                ],
-            };
-        }
-
-        // Up then down, 20 frames a pair, with gaps where the maze has no dots left
-        function chomps(frames) {
-            const eating = Array.from({ length: Math.ceil(frames / 20) }, () => Math.random() < 0.8);
-            return (f) => {
-                const age = f % 10;
-                if (!eating[Math.floor(f / 20)] || age > 6) return 0;
-                return [f % 20 < 10 ? 220 + age * 80 : 700 - age * 80, 12, 'hollow'];
-            };
-        }
-
-        // The siren climbs a little with each round
-        function chase(round) {
-            const frames = 60 * (5 + Math.floor(Math.random() * 4));
-            const period = 34 - round * 4;
-            const siren = (f) => {
-                const sweep = 1 - Math.abs((f % period) / period * 2 - 1);
-                return [(360 + sweep * 380) * 1.12 ** round, 6, 'round'];
-            };
-            return { frames, voices: [siren, chomps(frames)] };
-        }
-
-        // The tables turn: a low throb, with a rising whoop for each ghost caught
-        function powerUp() {
-            const frames = 60 * 5;
-            const catches = [50, 120, 190, 250].filter(() => Math.random() < 0.6);
-            const whoop = (f) => {
-                const start = catches.find((c) => f >= c && f < c + 32);
-                return start === undefined ? 0 : [260 * 1.055 ** (f - start), 13, 'reedy'];
-            };
-            return { frames, voices: [(f) => [130 + (f % 8) * 22, 8, 'reedy'], chomps(frames), whoop] };
-        }
-
-        function caught() {
-            const fall = (f) => {
-                if (f < 20) return 0;
-                if (f < 110) return [900 * 0.982 ** (f - 20) * (1 + 0.25 * Math.sin(f * 0.55)), 13, 'round'];
-                return f < 134 && f % 12 < 8 ? [180 + (f % 12) * 60, 12, 'round'] : 0;
-            };
-            return { frames: 190, voices: [fall] };
-        }
-
-        function* arcadeGame() {
-            while (true) {
-                yield fanfare();
-                const rounds = 1 + Math.floor(Math.random() * 3);
-                for (let round = 0; round < rounds; round++) {
-                    yield chase(round);
-                    yield powerUp();
-                }
-                yield chase(rounds);
-                yield caught();
-            }
-        }
-
-        function playArcade(ctx, out) {
-            const game = arcadeGame();
-            const sources = sourceList();
-            const stopQueue = keepAhead(ctx, (at) => {
-                const samples = renderArcade(game.next().value);
-                const buffer = new AudioBuffer({ length: samples.length, sampleRate: CHIP_RATE });
-                buffer.copyToChannel(samples, 0);
-                const source = new AudioBufferSourceNode(ctx, { buffer });
-                source.connect(out);
-                sources.start(source, at);
-                return at + buffer.duration;
-            });
-            return (when) => {
-                stopQueue();
-                sources.stop(when);
-            };
         }
 
         // ---------- Voice: a song, sung by a buzz and five filters ----------
@@ -736,215 +846,29 @@
             };
         }
 
-        // ---------- Techno: improvised one bar at a time ----------
-
-        const TECHNO_STEP = 60 / 132 / 4; // a sixteenth note
-        const TECHNO_ROOT = 33; // A1
-        // Four bars each, round and round
-        const SECTIONS = [
-            { kick: true, bass: true },
-            { kick: true, bass: true, hats: true },
-            { kick: true, bass: true, hats: true, clap: true },
-            { kick: true, bass: true, hats: true, clap: true, stabs: true },
-            { bass: true, stabs: true },
-            { kick: true, bass: true, hats: true, clap: true, stabs: true },
-        ];
-        const STAB_RHYTHMS = [[3, 6, 11], [0, 3, 6, 10], [2, 7, 10], [6, 14]];
-        const pick = (list) => list[Math.floor(Math.random() * list.length)];
-
-        const bassStep = () => ({
-            on: Math.random() < 0.72,
-            semitone: pick([0, 0, 0, 0, 3, 5, 7, 10, 12, 12]),
-            accent: Math.random() < 0.3,
-            slide: Math.random() < 0.25,
-        });
-
-        function playTechno(ctx, out) {
-            const sources = sourceList();
-            const noise = noiseBuffer(ctx);
-
-            // Everything but the drums ducks under each kick, for the pumping feel
-            const pump = new GainNode(ctx);
-            pump.connect(out);
-
-            const bassOsc = new OscillatorNode(ctx, { type: 'sawtooth', frequency: midiHz(TECHNO_ROOT) });
-            const squelch = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 300, Q: 16 });
-            const bassLevel = new GainNode(ctx, { gain: 0 });
-            bassOsc.connect(squelch).connect(bassLevel).connect(pump);
-            sources.start(bassOsc, 0);
-
-            const stabFilter = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 1800, Q: 3 });
-            const echo = new DelayNode(ctx, { delayTime: TECHNO_STEP * 3 });
-            const feedback = new GainNode(ctx, { gain: 0.45 });
-            stabFilter.connect(pump);
-            stabFilter.connect(feedback).connect(echo).connect(pump);
-            echo.connect(feedback);
-
-            // A level that jumps up, then dies away
-            const hit = (at, level, seconds, to) => {
-                const node = new GainNode(ctx, { gain: 0 });
-                node.gain.setValueAtTime(level, at);
-                node.gain.exponentialRampToValueAtTime(0.001, at + seconds);
-                node.connect(to);
-                return node;
-            };
-            const kick = (at) => {
-                const osc = new OscillatorNode(ctx);
-                osc.frequency.setValueAtTime(170, at);
-                osc.frequency.exponentialRampToValueAtTime(46, at + 0.09);
-                osc.connect(hit(at, 0.75, 0.32, out));
-                sources.start(osc, at, at + 0.35);
-                pump.gain.setTargetAtTime(0.25, at, 0.004);
-                pump.gain.setTargetAtTime(1, at + 0.05, 0.07);
-            };
-            const burst = (at, type, hz, level, seconds) => {
-                const source = new AudioBufferSourceNode(ctx, { buffer: noise, loop: true });
-                source.connect(new BiquadFilterNode(ctx, { type, frequency: hz })).connect(hit(at, level, seconds, out));
-                sources.start(source, at, at + seconds);
-            };
-            const stab = (at, transpose) => {
-                const envelope = hit(at, 0.08, 0.22, stabFilter);
-                for (const semitone of [0, 3, 7, 10]) {
-                    const osc = new OscillatorNode(ctx, {
-                        type: 'sawtooth',
-                        frequency: midiHz(TECHNO_ROOT + 24 + semitone + transpose),
-                        detune: Math.random() * 16 - 8,
-                    });
-                    osc.connect(envelope);
-                    sources.start(osc, at, at + 0.25);
-                }
-            };
-            const playBassStep = ({ on, semitone, accent, slide }, at, openness) => {
-                if (!on) return;
-                const hz = midiHz(TECHNO_ROOT + semitone);
-                if (slide) bassOsc.frequency.setTargetAtTime(hz, at, 0.03);
-                else bassOsc.frequency.setValueAtTime(hz, at);
-                const closed = 180 * 4 ** openness;
-                squelch.frequency.setTargetAtTime(closed * (accent ? 7 : 4), at, 0.004);
-                squelch.frequency.setTargetAtTime(closed, at + 0.02, accent ? 0.07 : 0.04);
-                bassLevel.gain.setTargetAtTime(accent ? 0.3 : 0.2, at, 0.003);
-                bassLevel.gain.setTargetAtTime(0, at + TECHNO_STEP * (slide ? 0.95 : 0.6), 0.012);
-            };
-
-            const riff = Array.from({ length: 16 }, bassStep);
-            riff[0] = { on: true, semitone: 0, accent: true, slide: false };
-            let bar = 0, stabSteps = STAB_RHYTHMS[0], transpose = 0;
-
-            const stopQueue = keepAhead(ctx, (at) => {
-                const layers = SECTIONS[Math.floor(bar / 4) % SECTIONS.length];
-                if (bar && bar % 4 === 0) {
-                    // Change a few notes at a time, so that the riff evolves but stays familiar
-                    for (let i = 0; i < 3; i++) riff[1 + Math.floor(Math.random() * 15)] = bassStep();
-                    stabSteps = pick(STAB_RHYTHMS);
-                    transpose = pick([0, 0, 3, 5]);
-                }
-                for (let step = 0; step < 16; step++) {
-                    const t = at + step * TECHNO_STEP;
-                    if (layers.kick && step % 4 === 0) kick(t);
-                    if (layers.clap && step % 8 === 4) {
-                        burst(t, 'bandpass', 1500, 0.3, 0.03);
-                        burst(t + 0.02, 'bandpass', 1500, 0.5, 0.16);
-                    }
-                    if (layers.hats) {
-                        if (step % 4 === 2) burst(t, 'highpass', 8000, 0.16, 0.16);
-                        else burst(t, 'highpass', 9500, 0.04 + Math.random() * 0.05, 0.04);
-                    }
-                    // The filter opens and closes over 16 bars
-                    const openness = 0.5 - 0.5 * Math.cos(((bar + step / 16) / 16) * 2 * Math.PI);
-                    if (layers.bass) playBassStep(riff[step], t, openness);
-                    if (layers.stabs && stabSteps.includes(step)) stab(t, transpose);
-                }
-                bar++;
-                return at + 16 * TECHNO_STEP;
-            });
-            return (when) => {
-                stopQueue();
-                sources.stop(when);
-            };
-        }
-
-        // ---------- Noise: random samples, generated while it plays ----------
-
-        // Each returns a function giving the next sample, scaled so that both sound about as loud
-        const NOISE = {
-            white: () => () => (Math.random() * 2 - 1) * 0.2,
-            // Paul Kellet's filter: several slow-changing noises, summed, fall by 3 dB an octave
-            pink: () => {
-                const FILTERS = [
-                    [0.99886, 0.0555179], [0.99332, 0.0750759], [0.969, 0.153852],
-                    [0.8665, 0.3104856], [0.55, 0.5329522], [-0.7616, -0.016898],
-                ];
-                const state = FILTERS.map(() => 0);
-                let delayed = 0;
-                return () => {
-                    const white = Math.random() * 2 - 1;
-                    let sum = delayed + white * 0.5362;
-                    FILTERS.forEach(([keep, add], i) => {
-                        state[i] = keep * state[i] + add * white;
-                        sum += state[i];
-                    });
-                    delayed = white * 0.115926;
-                    return sum * 0.1;
-                };
-            },
-        };
-
-        /** Two seconds of full-strength white noise, the raw material for consonants and drums. */
-        function noiseBuffer(ctx) {
-            const buffer = new AudioBuffer({ length: ctx.sampleRate * 2, sampleRate: ctx.sampleRate });
-            const samples = buffer.getChannelData(0);
-            for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
-            return buffer;
-        }
-
-        function playNoise(ctx, out, color) {
-            const next = NOISE[color]();
-            const length = Math.round(ctx.sampleRate / 2);
-            const sources = sourceList();
-            const stopQueue = keepAhead(ctx, (at) => {
-                const buffer = new AudioBuffer({ length, sampleRate: ctx.sampleRate });
-                const samples = buffer.getChannelData(0);
-                for (let i = 0; i < length; i++) samples[i] = next();
-                const source = new AudioBufferSourceNode(ctx, { buffer });
-                source.connect(out);
-                sources.start(source, at);
-                return at + length / ctx.sampleRate;
-            });
-            return (when) => {
-                stopQueue();
-                sources.stop(when);
-            };
-        }
-
         // ---------- The instruments ----------
 
-        // play(ctx, out, variant) starts the sound and returns a function that stops it at a given time
+        // play(ctx, out) starts the sound and returns a function that stops it at a given time
         const INSTRUMENTS = {
-            nes: {
-                name: 'NES (1983)',
-                about: 'Two pulse waves, a triangle, and noise, playing a written score',
-                play: playNes,
+            techno: {
+                name: 'Techno',
+                about: 'Drums, acid bass, and stabs, improvised bar by bar',
+                play: playTechno,
             },
             arcade: {
                 name: 'Arcade (1980)',
                 about: 'Sirens, chomps, and fanfares from a maze game that plays itself',
                 play: playArcade,
             },
+            nes: {
+                name: 'NES (1983)',
+                about: 'Two pulse waves, a triangle, and noise, playing a written score',
+                play: playNes,
+            },
             voice: {
                 name: 'Voice',
                 about: 'A buzz and five filters sing “Take Me Out to the Ball Game”',
                 play: playVoice,
-            },
-            techno: {
-                name: 'Techno',
-                about: 'Drums, acid bass, and stabs, improvised bar by bar',
-                play: playTechno,
-            },
-            noise: {
-                name: 'Noise',
-                about: 'Random samples, generated as you listen',
-                variants: { white: 'White', pink: 'Pink' },
-                play: playNoise,
             },
         };
 
@@ -986,7 +910,7 @@
             openAudio();
             const bus = new GainNode(ctx);
             bus.connect(mix);
-            playing = { bus, stopSound: INSTRUMENTS[instrument].play(ctx, bus, variants[instrument]) };
+            playing = { bus, stopSound: INSTRUMENTS[instrument].play(ctx, bus) };
             if (!scopeFrame) scopeFrame = requestAnimationFrame(drawScope);
         }
 
@@ -1019,46 +943,28 @@
 
         // ---------- Controls ----------
 
-        let instrument = 'nes';
-        const variants = { noise: 'white' };
-
-        function radio(group, value, text, note, checked, onPick) {
-            const label = document.createElement('label');
-            const input = document.createElement('input');
-            Object.assign(input, { type: 'radio', name: group, value, checked });
-            input.addEventListener('change', onPick);
-            const name = document.createElement('span');
-            name.textContent = text;
-            label.append(input, name);
-            if (note) {
-                const small = document.createElement('small');
-                small.textContent = note;
-                label.append(small);
-            }
-            return label;
-        }
-
-        function showInstrument() {
-            document.body.dataset.instrument = instrument;
-            const options = Object.entries(INSTRUMENTS[instrument].variants ?? {});
-            $('variantGroup').hidden = !options.length;
-            $('variants').replaceChildren(...options.map(([id, name]) =>
-                radio('variant', id, name, '', id === variants[instrument], () => {
-                    variants[instrument] = id;
-                    if (playing) start();
-                })));
-        }
+        let instrument = 'techno';
 
         function showPlaying() {
             $('play').textContent = playing ? 'Stop' : 'Play';
         }
 
-        $('instruments').append(...Object.entries(INSTRUMENTS).map(([id, { name, about }]) =>
-            radio('instrument', id, name, about, id === instrument, () => {
+        $('instruments').append(...Object.entries(INSTRUMENTS).map(([id, { name, about }]) => {
+            const label = document.createElement('label');
+            const input = document.createElement('input');
+            Object.assign(input, { type: 'radio', name: 'instrument', value: id, checked: id === instrument });
+            input.addEventListener('change', () => {
                 instrument = id;
-                showInstrument();
+                document.body.dataset.instrument = id;
                 if (playing) start();
-            })));
+            });
+            const title = document.createElement('span');
+            title.textContent = name;
+            const note = document.createElement('small');
+            note.textContent = about;
+            label.append(input, title, note);
+            return label;
+        }));
 
         $('play').addEventListener('click', () => {
             if (playing) stop();
@@ -1069,7 +975,6 @@
             volumeNode?.gain.setTargetAtTime(volumeGain(), ctx.currentTime, 0.02);
         });
 
-        showInstrument();
         showPlaying();
         // Rendering takes a moment, so do it before the first press
         setTimeout(() => { nesSamples ??= renderChip(nesSong(NES_SCORE)); });
