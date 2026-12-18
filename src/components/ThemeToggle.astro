@@ -1,12 +1,25 @@
 ---
 // No client directive, so these icons are plain SVG by the time they reach the browser.
 import { Monitor, Moon, Sun } from 'lucide-react';
+
+// Two controls for one setting: CSS shows the expanding icons with a mouse, the native menu on touch.
+const THEMES = [
+  { value: 'light', label: 'Light', Icon: Sun },
+  { value: 'dark', label: 'Dark', Icon: Moon },
+  { value: 'system', label: 'System', Icon: Monitor },
+];
 ---
 
-<div class="theme-toggle" title="Change theme">
-  <span data-icon="light"><Sun size={20} /></span>
-  <span data-icon="dark"><Moon size={20} /></span>
-  <span data-icon="system"><Monitor size={20} /></span>
+<div class="theme-icons" role="group" aria-label="Theme preference">
+  {THEMES.map(({ value, label, Icon }) => (
+    <button type="button" data-value={value} title={label} aria-label={`${label} theme`}>
+      <Icon size={18} />
+    </button>
+  ))}
+</div>
+
+<div class="theme-menu" title="Change theme">
+  {THEMES.map(({ value, Icon }) => <span data-icon={value}><Icon size={20} /></span>)}
 
   <select id="theme-toggle" aria-label="Theme preference">
     <option value="light">&nbsp;&nbsp;Light&nbsp;&nbsp;</option>
@@ -16,7 +29,55 @@ import { Monitor, Moon, Sun } from 'lucide-react';
 </div>
 
 <style>
-  .theme-toggle {
+  .theme-icons {
+    display: none;
+    padding: 0.1875rem;
+    border: 1px solid var(--border-color);
+    border-radius: 999px;
+    background: var(--surface-color);
+  }
+
+  /* Closed, only the current theme's button has any width */
+  button {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 0;
+    height: 2rem;
+    padding: 0;
+    border: none;
+    border-radius: 999px;
+    overflow: hidden;
+    background: none;
+    color: var(--text-secondary);
+    opacity: 0;
+    visibility: hidden;
+    cursor: pointer;
+    transition: width 0.25s ease, opacity 0.25s ease, visibility 0.25s, background-color 0.25s, color 0.25s;
+  }
+
+  .open button {
+    width: 2rem;
+    opacity: 1;
+    visibility: visible;
+  }
+
+  button:hover {
+    color: var(--text-primary);
+  }
+
+  button:focus-visible {
+    outline: 2px solid var(--accent-color);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    button {
+      transition: none;
+    }
+  }
+
+  .theme-menu {
     position: relative;
     display: inline-flex;
     padding: 0.5rem;
@@ -25,7 +86,7 @@ import { Monitor, Moon, Sun } from 'lucide-react';
     transition: background-color 0.2s;
   }
 
-  .theme-toggle:hover {
+  .theme-menu:hover {
     background-color: var(--surface-color);
   }
 
@@ -33,7 +94,27 @@ import { Monitor, Moon, Sun } from 'lucide-react';
     display: none;
   }
 
+  @media (hover: hover) and (pointer: fine) {
+    .theme-icons {
+      display: inline-flex;
+    }
+
+    .theme-menu {
+      display: none;
+    }
+  }
+
   /* Layout.astro sets data-theme before first paint, so the right icon is there from the start */
+  :global([data-theme='light']) [data-value='light'],
+  :global([data-theme='dark']) [data-value='dark'],
+  :global([data-theme='system']) [data-value='system'] {
+    width: 2rem;
+    opacity: 1;
+    visibility: visible;
+    background: var(--accent-color);
+    color: var(--bg-color);
+  }
+
   :global([data-theme='light']) [data-icon='light'],
   :global([data-theme='dark']) [data-icon='dark'],
   :global([data-theme='system']) [data-icon='system'] {
@@ -59,23 +140,59 @@ import { Monitor, Moon, Sun } from 'lucide-react';
 <script>
   const root = document.documentElement;
   const select = document.querySelector<HTMLSelectElement>('#theme-toggle')!;
+  const icons = document.querySelector<HTMLElement>('.theme-icons')!;
+  const buttons = [...icons.querySelectorAll('button')];
   const systemDark = matchMedia('(prefers-color-scheme: dark)');
 
   function apply(theme: string) {
     root.dataset.theme = theme;
     root.classList.remove('light', 'dark');
     root.classList.add(theme === 'system' ? (systemDark.matches ? 'dark' : 'light') : theme);
+    select.value = theme;
+    setOpen(false);
   }
 
-  select.value = root.dataset.theme ?? 'system';
+  function setOpen(open: boolean) {
+    icons.classList.toggle('open', open);
+    for (const button of buttons) {
+      const current = button.dataset.value === root.dataset.theme;
+      button.setAttribute('aria-pressed', String(current));
+      if (current) button.setAttribute('aria-expanded', String(open));
+      else button.removeAttribute('aria-expanded');
+    }
+  }
 
-  select.addEventListener('change', () => {
-    apply(select.value);
+  function choose(theme: string) {
+    apply(theme);
     try {
-      localStorage.setItem('portfolio-theme', select.value);
+      localStorage.setItem('portfolio-theme', theme);
     } catch {
       // Storage blocked: the choice just won't outlive the page.
     }
+  }
+
+  apply(root.dataset.theme ?? 'system');
+
+  select.addEventListener('change', () => choose(select.value));
+  for (const button of buttons) {
+    button.addEventListener('click', () => {
+      if (icons.classList.contains('open')) choose(button.dataset.value!);
+      else setOpen(true);
+    });
+  }
+
+  document.addEventListener('click', (event) => {
+    if (!icons.contains(event.target as Node)) setOpen(false);
+  });
+  icons.addEventListener('focusout', (event) => {
+    // No relatedTarget means a click, or the window losing focus, rather than tabbing away
+    if (event.relatedTarget && !icons.contains(event.relatedTarget as Node)) setOpen(false);
+  });
+  icons.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    // Move focus first: the button that has it may be about to hide
+    buttons.find((button) => button.dataset.value === root.dataset.theme)?.focus();
+    setOpen(false);
   });
 
   systemDark.addEventListener('change', () => apply(root.dataset.theme ?? 'system'));
