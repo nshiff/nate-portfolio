@@ -2,6 +2,7 @@
 title: Vowel Synthesis Demo
 description: Drag around a map of the mouth to make vowels, then let the same voice sing "Clementine".
 order: 120
+featured: true
 emoji: '👄'
 background: 'linear-gradient(135deg, #262c31 0%, #ff6b4a 100%)'
 topics: [Browser APIs]

@@ -15,6 +15,8 @@ const projects = defineCollection({
       description: z.string(),
       /** Position on the home page, lowest first. Spaced by tens to leave room between. */
       order: z.number(),
+      /** Marks the home page card with a star */
+      featured: z.boolean().optional(),
 
       emoji: z.string(),
       emojiSize: z.string().optional(),

@@ -15,4 +15,29 @@ const searchText = [project.title, project.description, ...project.topics, ...pr
   <h3 class="card-title">{project.title}</h3>
   <p class="card-description">{project.description}</p>
   <span class="card-action">View Details &rarr;</span>
+  {project.featured && <span class="star" role="img" aria-label="Featured" title="Featured">★</span>}
 </a>
+
+<style>
+  .card {
+    position: relative;
+  }
+
+  /* Overhangs the corner by less than .container's 1rem padding, so phones don't scroll sideways */
+  .star {
+    position: absolute;
+    top: -0.75rem;
+    right: -0.75rem;
+    display: grid;
+    place-items: center;
+    width: 3rem;
+    height: 3rem;
+    border: 1px solid var(--border-color);
+    border-radius: 50%;
+    background: var(--surface-color);
+    box-shadow: var(--shadow-md);
+    color: #d97706;
+    font-size: 1.75rem;
+    line-height: 1;
+  }
+</style>
