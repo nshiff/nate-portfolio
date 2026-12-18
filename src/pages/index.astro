@@ -27,23 +27,16 @@ const topics = TOPICS.map((name) => ({
         </p>
         <h2>Projects</h2>
 
-        <div class="filters" role="search">
-          <input id="search" type="search" placeholder="Search by name, topic, or tech" aria-label="Search projects" autocomplete="off" />
-          <div class="topics" role="group" aria-label="Filter by topic">
-            <button type="button" data-topic="" aria-pressed="true">All <span>{projects.length}</span></button>
-            {topics.map(({ name, count }) => (
-              <button type="button" data-topic={name} aria-pressed="false">{name} <span>{count}</span></button>
-            ))}
-          </div>
+        <div class="topics" role="group" aria-label="Filter by topic">
+          <button type="button" data-topic="" aria-pressed="true">All <span>{projects.length}</span></button>
+          {topics.map(({ name, count }) => (
+            <button type="button" data-topic={name} aria-pressed="false">{name} <span>{count}</span></button>
+          ))}
         </div>
-
-        <p id="status" class="status" role="status">{projects.length} projects</p>
 
         <div class="grid">
           {projects.map((project) => <ProjectCard project={project} />)}
         </div>
-
-        <button type="button" id="clear" class="clear" hidden>Clear filters</button>
       </div>
     </section>
   </main>
@@ -70,32 +63,18 @@ const topics = TOPICS.map((name) => ({
     padding-bottom: 0.5rem;
   }
 
-  .filters {
-    display: grid;
-    gap: 1rem;
-  }
-
-  /* Without JavaScript the controls do nothing, and the full list still works */
-  @media (scripting: none) {
-    .filters {
-      display: none;
-    }
-  }
-
-  input {
-    width: 100%;
-    padding: 0.75rem 1rem;
-    border: 1px solid var(--border-color);
-    border-radius: 8px;
-    background: var(--surface-color);
-    color: var(--text-primary);
-    font: inherit;
-  }
-
   .topics {
     display: flex;
     flex-wrap: wrap;
     gap: 0.5rem;
+    margin-bottom: 2rem;
+  }
+
+  /* Without JavaScript the buttons do nothing, and the full list still works */
+  @media (scripting: none) {
+    .topics {
+      display: none;
+    }
   }
 
   button {
@@ -123,15 +102,9 @@ const topics = TOPICS.map((name) => ({
     box-shadow: inset 0 0 0 1px var(--accent-color);
   }
 
-  input:focus-visible,
   button:focus-visible {
     outline: 2px solid var(--accent-color);
     outline-offset: 2px;
-  }
-
-  .status {
-    margin: 1rem 0;
-    color: var(--text-secondary);
   }
 
   /* auto-fill, not auto-fit: a lone match keeps its card width */
@@ -149,69 +122,33 @@ const topics = TOPICS.map((name) => ({
 </style>
 
 <script>
-  const search = document.querySelector<HTMLInputElement>('#search')!;
-  const status = document.querySelector<HTMLElement>('#status')!;
-  const clear = document.querySelector<HTMLButtonElement>('#clear')!;
   const buttons = [...document.querySelectorAll<HTMLButtonElement>('[data-topic]')];
-  const cards = [...document.querySelectorAll<HTMLElement>('[data-search]')].map((element) => ({
+  const cards = [...document.querySelectorAll<HTMLElement>('[data-topics]')].map((element) => ({
     element,
-    text: element.dataset.search!,
     topics: JSON.parse(element.dataset.topics!) as string[],
   }));
 
-  let topic = '';
-
-  function apply() {
-    const words = search.value.toLowerCase().split(/\s+/).filter(Boolean);
-    let shown = 0;
-    for (const { element, text, topics } of cards) {
-      const match = (!topic || topics.includes(topic)) && words.every((word) => text.includes(word));
-      element.hidden = !match;
-      if (match) shown++;
-    }
+  function show(topic: string) {
+    for (const { element, topics } of cards) element.hidden = topic !== '' && !topics.includes(topic);
     for (const button of buttons) button.setAttribute('aria-pressed', String(button.dataset.topic === topic));
-    status.textContent = shown ? `${shown} ${shown === 1 ? 'project' : 'projects'}` : 'No projects match.';
-    clear.hidden = shown > 0;
   }
 
-  // The filters live in the URL, so Back from a project page restores them.
-  function save() {
+  // The topic lives in the URL, so Back from a project page restores it.
+  function save(topic: string) {
     const url = new URL(location.href);
-    for (const [key, value] of [['topic', topic], ['q', search.value.trim()]]) {
-      if (value) url.searchParams.set(key, value);
-      else url.searchParams.delete(key);
-    }
-    // Umami wraps history.replaceState and would count every keystroke as a page view.
+    if (topic) url.searchParams.set('topic', topic);
+    else url.searchParams.delete('topic');
+    // Umami wraps history.replaceState and would count every click as a page view.
     History.prototype.replaceState.call(history, history.state, '', url);
   }
 
-  function load() {
-    const params = new URLSearchParams(location.search);
-    const wanted = params.get('topic') ?? '';
-    topic = buttons.some((button) => button.dataset.topic === wanted) ? wanted : '';
-    search.value = params.get('q') ?? '';
-    apply();
-  }
-
-  function update() {
-    apply();
-    save();
-  }
-
-  search.addEventListener('input', update);
   for (const button of buttons) {
     button.addEventListener('click', () => {
-      topic = button.dataset.topic!;
-      update();
+      show(button.dataset.topic!);
+      save(button.dataset.topic!);
     });
   }
-  clear.addEventListener('click', () => {
-    topic = '';
-    search.value = '';
-    update();
-    search.focus();
-  });
 
-  // pageshow also runs after the browser refills the search box on Back
-  addEventListener('pageshow', load);
+  const wanted = new URLSearchParams(location.search).get('topic') ?? '';
+  if (buttons.some((button) => button.dataset.topic === wanted)) show(wanted);
 </script>
