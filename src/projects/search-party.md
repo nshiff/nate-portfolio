@@ -6,6 +6,7 @@ emoji: '🖥️'
 background: 'linear-gradient(135deg, #05080a 0%, #0d1f16 100%)'
 topics: [Games, Retro]
 tech: [HTML/CSS]
+source: public/demo/zork-roguelike
 iframe:
   src: /demo/zork-roguelike/index.html
   title: Search Party Demo

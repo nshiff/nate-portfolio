@@ -6,6 +6,7 @@ emoji: '〽️'
 background: 'linear-gradient(135deg, #0F1115 0%, #1a1f2e 100%)'
 topics: [Math, Algorithms]
 tech: [Canvas 2D]
+source: public/demo/space-filling.html
 iframe:
   src: /demo/space-filling.html
   title: Space-Filling Curves Demo
