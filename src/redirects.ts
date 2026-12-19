@@ -1,7 +1,6 @@
 // Project URLs were two-digit ids before they were slugs. These keep old links working.
 export const redirects = {
   '/project/01/': '/project/stable-fluids/',
-  '/project/02/': '/project/turing-machine/',
   '/project/04/': '/project/lorenz-attractor/',
   '/project/06/': '/project/maxwells-demon/',
   '/project/07/': '/project/fortune-teller/',

@@ -4,7 +4,7 @@ import { z } from 'astro/zod';
 import { TECH, TOPICS } from './tags';
 
 // One Markdown file per project: its home page card, its page, and its write-up.
-// The file name is the project id, and so the URL: turing-machine.md is /project/turing-machine/.
+// The file name is the project id, and so the URL: platonic-solids.md is /project/platonic-solids/.
 const projects = defineCollection({
   loader: glob({ pattern: '*.md', base: './src/projects' }),
   schema: z
@@ -19,8 +19,6 @@ const projects = defineCollection({
       featured: z.boolean().optional(),
 
       emoji: z.string(),
-      emojiSize: z.string().optional(),
-      emojiStyle: z.record(z.string(), z.string()).optional(),
       background: z.string(),
 
       topics: z.array(z.enum(TOPICS)).nonempty(),

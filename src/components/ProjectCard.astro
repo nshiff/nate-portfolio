@@ -10,7 +10,7 @@ const filters = project.featured ? ['Featured', ...project.topics] : project.top
 
 <a href={`/project/${id}/`} class="card card-link" data-topics={JSON.stringify(filters)}>
   <div class="card-image-wrapper" style={{ background: project.background }}>
-    <span style={{ fontSize: project.emojiSize ?? '3rem', zIndex: 10, ...project.emojiStyle }}>{project.emoji}</span>
+    <span style={{ fontSize: '3rem', zIndex: 10 }}>{project.emoji}</span>
   </div>
   <h3 class="card-title">{project.title}</h3>
   <p class="card-description">{project.description}</p>
