@@ -2,7 +2,7 @@
 title: Platonic Solids Viewer
 description: An interactive 3D viewer for the five Platonic solids, built using Three.js.
 order: 20
-emoji: '🧊'
+emoji: '🏛️'
 background: 'linear-gradient(135deg, #4caf50 0%, #2e7d32 100%)'
 topics: [Math]
 tech: [Three.js, jQuery]
