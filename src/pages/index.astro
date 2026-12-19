@@ -10,6 +10,7 @@ const topics = TOPICS.map((name) => ({
   name,
   count: projects.filter((p) => p.data.topics.includes(name)).length,
 }));
+const featuredCount = projects.filter((p) => p.data.featured).length;
 ---
 
 <Layout
@@ -31,6 +32,9 @@ const topics = TOPICS.map((name) => ({
 
         <div class="topics" role="group" aria-label="Filter by topic">
           <button type="button" data-topic="" aria-pressed="true">All <span>{projects.length}</span></button>
+          <button type="button" data-topic="Featured" aria-pressed="false">
+            <span class="star" aria-hidden="true">★</span> Featured <span>{featuredCount}</span>
+          </button>
           {topics.map(({ name, count }) => (
             <button type="button" data-topic={name} aria-pressed="false">{name} <span>{count}</span></button>
           ))}
@@ -89,6 +93,11 @@ const topics = TOPICS.map((name) => ({
   button span {
     color: var(--text-secondary);
     font-size: 0.8125rem;
+  }
+
+  /* Matches the star on featured cards */
+  button .star {
+    color: #d97706;
   }
 
   button[aria-pressed='true'] {

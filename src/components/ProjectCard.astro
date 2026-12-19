@@ -3,9 +3,12 @@ import type { CollectionEntry } from 'astro:content';
 
 type Props = { project: CollectionEntry<'projects'> };
 const { id, data: project } = Astro.props.project;
+
+// Featured is its own field, not a topic, but the home page filters by it the same way.
+const filters = project.featured ? ['Featured', ...project.topics] : project.topics;
 ---
 
-<a href={`/project/${id}/`} class="card card-link" data-topics={JSON.stringify(project.topics)}>
+<a href={`/project/${id}/`} class="card card-link" data-topics={JSON.stringify(filters)}>
   <div class="card-image-wrapper" style={{ background: project.background }}>
     <span style={{ fontSize: project.emojiSize ?? '3rem', zIndex: 10, ...project.emojiStyle }}>{project.emoji}</span>
   </div>
