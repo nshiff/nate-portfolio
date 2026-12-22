@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Boxed In</title>
+<style>
+  * { box-sizing: border-box; }
+
+  html, body { height: 100%; margin: 0; }
+
+  body {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: #15171c;
+    color: #f1f1ee;
+    font: 600 16px/1.4 system-ui, sans-serif;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0 0.25rem 0 0.75rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  button {
+    min-width: 44px;
+    min-height: 44px;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  button:focus-visible { outline: 2px solid #ff7be9; outline-offset: -2px; }
+
+  main { position: relative; flex: 1; min-height: 0; }
+
+  canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+    cursor: crosshair;
+  }
+
+  #overlay {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    padding: 1rem;
+    background: rgba(21, 23, 28, 0.85);
+    text-align: center;
+  }
+
+  #overlay[hidden] { display: none; }
+  #overlay h1 { margin: 0; font-size: 1.75rem; }
+  #overlay p { max-width: 34ch; margin: 0.5rem 0 1.25rem; font-weight: 400; white-space: pre-line; }
+  #overlay button { padding: 0 1.75rem; background: #32cd32; color: #15171c; }
+</style>
+</head>
+
+<body>
+<header>
+  <span id="level"></span>
+  <span id="lives"></span>
+  <span id="cleared"></span>
+  <button id="sound" aria-label="Sound" aria-pressed="true">🔊</button>
+</header>
+<main>
+  <canvas id="board"></canvas>
+  <div id="overlay">
+    <h1 id="heading"></h1>
+    <p id="message"></p>
+    <button id="go"></button>
+  </div>
+</main>
+
+<script>
+// Distances are in grid cells, speeds in cells per second.
+const BOARD_CELLS = 450;   // approximate; the split into columns and rows follows the screen's shape
+const BALL_SPEED = 6;      // on each axis
+const WALL_SPEED = 11;
+const BALL_RADIUS = 0.45;  // under half a cell, so a ball fits a one-cell corridor
+const GOAL = 0.75;
+const STEP = 1 / 120;      // seconds
+const SWIPE_PX = 14;
+const WALL_COLORS = ['#32cd32', '#e010c0'];
+
+const $ = (id) => document.getElementById(id);
+const canvas = $('board');
+const ctx = canvas.getContext('2d');
+
+let state = 'ready';       // ready | playing | paused | cleared | over
+let level = 1;
+let lives = 0;
+let cols = 0;
+let rows = 0;
+let solid = [];
+let balls = [];
+let halves = [];           // the two growing ends of the current wall
+let cell = 1;              // CSS pixels
+let originX = 0;
+let originY = 0;
+
+let aim = null;            // { x, y, vertical }; vertical is null until a swipe picks a direction
+let swipe = null;          // { id, startX, startY }
+let mouseVertical = true;
+
+// ---- Rules ----
+
+const isSolid = (x, y) => x < 0 || y < 0 || x >= cols || y >= rows || solid[y * cols + x];
+const clearedShare = () => solid.filter(Boolean).length / solid.length;
+
+function startLevel() {
+  const { width, height } = canvas.getBoundingClientRect();
+  const size = Math.sqrt((width * height) / BOARD_CELLS) || 1;
+  cols = Math.max(8, Math.floor(width / size));
+  rows = Math.max(8, Math.floor(height / size));
+  solid = new Array(cols * rows).fill(false);
+  halves = [];
+  aim = swipe = null;
+  lives = level + 1;
+  balls = Array.from({ length: level + 1 }, (_, i) => ({
+    x: 1 + Math.random() * (cols - 2),
+    y: 1 + Math.random() * (rows - 2),
+    vx: Math.random() < 0.5 ? -BALL_SPEED : BALL_SPEED,
+    vy: Math.random() < 0.5 ? -BALL_SPEED : BALL_SPEED,
+    pitch: 520 * 2 ** ([0, 3, 5, 7, 10][i % 5] / 12),
+    lastBlip: 0,
+  }));
+  layout();
+  state = 'playing';
+  $('overlay').hidden = true;
+  updateHud();
+}
+
+function build(x, y, vertical) {
+  if (state !== 'playing' || halves.length || isSolid(x, y)) return;
+  const dx = vertical ? 0 : 1;
+  const dy = vertical ? 1 : 0;
+  halves = [
+    { x, y, dx: -dx, dy: -dy, length: 0, color: WALL_COLORS[0] },
+    { x: x + dx, y: y + dy, dx, dy, length: 0, color: WALL_COLORS[1] },
+  ];
+}
+
+/** The cells a half has entered so far, stopping at the first solid one. */
+function cellsOf(half) {
+  const cells = [];
+  for (let i = 0; i < half.length; i++) {
+    const x = half.x + half.dx * i;
+    const y = half.y + half.dy * i;
+    if (isSolid(x, y)) break;
+    cells.push({ x, y });
+  }
+  return cells;
+}
+
+const touches = (ball, c) =>
+  ball.x + BALL_RADIUS > c.x && ball.x - BALL_RADIUS < c.x + 1 &&
+  ball.y + BALL_RADIUS > c.y && ball.y - BALL_RADIUS < c.y + 1;
+
+function ballBlocked(x, y) {
+  for (const cy of [y - BALL_RADIUS, y + BALL_RADIUS])
+    for (const cx of [x - BALL_RADIUS, x + BALL_RADIUS])
+      if (isSolid(Math.floor(cx), Math.floor(cy))) return true;
+  return false;
+}
+
+function moveBall(ball) {
+  let bounced = false;
+  const x = ball.x + ball.vx * STEP;
+  if (ballBlocked(x, ball.y)) { ball.vx *= -1; bounced = true; } else ball.x = x;
+  const y = ball.y + ball.vy * STEP;
+  if (ballBlocked(ball.x, y)) { ball.vy *= -1; bounced = true; } else ball.y = y;
+  if (bounced) bounceSound(ball);
+}
+
+/** Fills every region that has no ball in it. */
+function fillEmptyRegions() {
+  const reached = new Set();
+  const queue = balls.map((b) => [Math.floor(b.x), Math.floor(b.y)]);
+  while (queue.length) {
+    const [x, y] = queue.pop();
+    const key = y * cols + x;
+    if (isSolid(x, y) || reached.has(key)) continue;
+    reached.add(key);
+    queue.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
+  }
+  solid = solid.map((_, key) => !reached.has(key));
+}
+
+function step() {
+  balls.forEach(moveBall);
+
+  for (const half of [...halves]) {
+    if (!halves.includes(half)) continue;
+    half.length += WALL_SPEED * STEP;
+    const cells = cellsOf(half);
+
+    if (cells.some((c) => balls.some((b) => touches(b, c)))) {
+      halves = halves.filter((h) => h !== half);
+      loseLife();
+      if (state !== 'playing') return;
+    } else if (cells.length < half.length) {
+      halves = halves.filter((h) => h !== half);
+      for (const c of cells) solid[c.y * cols + c.x] = true;
+      fillEmptyRegions();
+      // The other half may have been growing through a region that just filled
+      halves = halves.filter((h) => !isSolid(h.x, h.y));
+      if (cells.length) tone(180, 0.12, 'triangle', 0.25);
+      updateHud();
+      if (clearedShare() >= GOAL) {
+        halves = [];
+        tone(523, 0.3, 'square', 0.06);
+        tone(784, 0.4, 'square', 0.06, 0.12);
+        show('cleared', `Level ${level} cleared`, `${percent()}% filled. Next: ${level + 2} balls.`, 'Next level');
+        return;
+      }
+    }
+  }
+}
+
+function loseLife() {
+  lives--;
+  tone(90, 0.3, 'sawtooth', 0.15);
+  navigator.vibrate?.(60);
+  updateHud();
+  if (lives <= 0) {
+    halves = [];
+    show('over', 'Game over', `You reached level ${level}.`, 'Play again');
+  }
+}
+
+// ---- Sound ----
+
+let audio = null;
+let soundOn = true;
+
+function tone(frequency, seconds, type, volume, delay = 0) {
+  if (!audio || !soundOn) return;
+  const start = audio.currentTime + delay;
+  const osc = audio.createOscillator();
+  const gain = audio.createGain();
+  osc.type = type;
+  osc.frequency.value = frequency;
+  gain.gain.setValueAtTime(volume, start);
+  gain.gain.exponentialRampToValueAtTime(0.001, start + seconds);
+  osc.connect(gain).connect(audio.destination);
+  osc.start(start);
+  osc.stop(start + seconds);
+}
+
+/** Each ball has its own note, so more balls in less space plays as faster music. */
+function bounceSound(ball) {
+  const now = performance.now();
+  if (now - ball.lastBlip < 80) return;  // a ball in a tiny pocket would buzz
+  ball.lastBlip = now;
+  tone(ball.pitch, 0.06, 'square', 0.04);
+}
+
+// ---- Screens ----
+
+const percent = () => Math.floor(clearedShare() * 100);
+
+function updateHud() {
+  $('level').textContent = `Level ${level}`;
+  $('lives').textContent = `Lives ${lives}`;
+  $('cleared').textContent = `${solid.length ? percent() : 0}% / ${GOAL * 100}%`;
+}
+
+function show(nextState, heading, message, action) {
+  state = nextState;
+  aim = swipe = null;
+  $('heading').textContent = heading;
+  $('message').textContent = message;
+  $('go').textContent = action;
+  $('overlay').hidden = false;
+}
+
+function pause() {
+  if (state === 'playing') show('paused', 'Paused', '', 'Resume');
+}
+
+$('go').addEventListener('click', () => {
+  // Browsers only allow audio to start from a tap or click
+  const Audio = window.AudioContext || window.webkitAudioContext;
+  if (Audio) audio ??= new Audio();
+  audio?.resume();
+
+  if (state === 'paused') {
+    state = 'playing';
+    $('overlay').hidden = true;
+    return;
+  }
+  if (state === 'cleared') level++;
+  if (state === 'over') level = 1;
+  startLevel();
+});
+
+$('sound').addEventListener('click', () => {
+  soundOn = !soundOn;
+  $('sound').textContent = soundOn ? '🔊' : '🔇';
+  $('sound').setAttribute('aria-pressed', soundOn);
+});
+
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+new IntersectionObserver(([entry]) => { if (!entry.isIntersecting) pause(); }).observe(canvas);
+
+// ---- Controls ----
+// Touch: press where the wall starts, slide to pick its direction, lift to build.
+// Mouse: click to build; right-click or Space turns the wall.
+
+function cellAt(event) {
+  const box = canvas.getBoundingClientRect();
+  const x = Math.floor((event.clientX - box.left - originX) / cell);
+  const y = Math.floor((event.clientY - box.top - originY) / cell);
+  return isSolid(x, y) ? null : { x, y };
+}
+
+function aimMouse(event) {
+  const at = cellAt(event);
+  aim = at && { ...at, vertical: mouseVertical };
+}
+
+canvas.addEventListener('pointerdown', (event) => {
+  if (state !== 'playing') return;
+  if (event.pointerType === 'mouse') {
+    if (event.button === 2) mouseVertical = !mouseVertical;
+    aimMouse(event);
+    if (event.button === 0 && aim) build(aim.x, aim.y, aim.vertical);
+    return;
+  }
+  if (swipe) return;
+  const at = cellAt(event);
+  if (!at) return;
+  swipe = { id: event.pointerId, startX: event.clientX, startY: event.clientY };
+  aim = { ...at, vertical: null };
+  canvas.setPointerCapture(event.pointerId);
+});
+
+canvas.addEventListener('pointermove', (event) => {
+  if (state !== 'playing') return;
+  if (event.pointerType === 'mouse') return aimMouse(event);
+  if (event.pointerId !== swipe?.id) return;
+  const dx = Math.abs(event.clientX - swipe.startX);
+  const dy = Math.abs(event.clientY - swipe.startY);
+  aim.vertical = Math.max(dx, dy) < SWIPE_PX ? null : dy > dx;
+});
+
+canvas.addEventListener('pointerup', (event) => {
+  if (event.pointerId !== swipe?.id) return;
+  if (aim.vertical !== null) build(aim.x, aim.y, aim.vertical);
+  aim = swipe = null;
+});
+
+canvas.addEventListener('pointercancel', (event) => {
+  if (event.pointerId === swipe?.id) aim = swipe = null;
+});
+
+canvas.addEventListener('pointerleave', (event) => {
+  if (event.pointerType === 'mouse') aim = null;
+});
+
+canvas.addEventListener('contextmenu', (event) => event.preventDefault());
+
+document.addEventListener('keydown', (event) => {
+  if (event.code !== 'Space' || state !== 'playing' || event.target.closest?.('button')) return;
+  event.preventDefault();
+  mouseVertical = !mouseVertical;
+  if (aim && !swipe) aim.vertical = mouseVertical;
+});
+
+// ---- Drawing ----
+
+/** Fits the current grid to the canvas. The grid itself only changes between levels. */
+function layout() {
+  const { width, height } = canvas.getBoundingClientRect();
+  const scale = window.devicePixelRatio || 1;
+  canvas.width = Math.round(width * scale);
+  canvas.height = Math.round(height * scale);
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  if (!cols) return;
+  cell = Math.min(width / cols, height / rows);
+  originX = (width - cell * cols) / 2;
+  originY = (height - cell * rows) / 2;
+}
+
+function drawCell(x, y, color) {
+  ctx.fillStyle = color;
+  ctx.fillRect(originX + x * cell, originY + y * cell, cell - 1, cell - 1);
+}
+
+function drawAim() {
+  if (!aim || isSolid(aim.x, aim.y)) return;
+  const directions = [];
+  if (aim.vertical !== true) directions.push([1, 0], [-1, 0]);
+  if (aim.vertical !== false) directions.push([0, 1], [0, -1]);
+  const color = aim.vertical === null ? 'rgba(50, 205, 50, 0.3)' : 'rgba(50, 205, 50, 0.6)';
+  drawCell(aim.x, aim.y, 'rgba(50, 205, 50, 0.9)');
+  for (const [dx, dy] of directions)
+    for (let x = aim.x + dx, y = aim.y + dy; !isSolid(x, y); x += dx, y += dy) drawCell(x, y, color);
+}
+
+function drawBall(ball, now) {
+  const angle = now / 180 * Math.sign(ball.vx);
+  ctx.save();
+  ctx.translate(originX + ball.x * cell, originY + ball.y * cell);
+  ctx.rotate(angle);
+  for (const [color, from] of [['#e010c0', 0], ['#ffffff', Math.PI]]) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(0, 0, BALL_RADIUS * cell, from, from + Math.PI);
+    ctx.fill();
+  }
+  ctx.strokeStyle = '#15171c';
+  ctx.beginPath();
+  ctx.arc(0, 0, BALL_RADIUS * cell, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function draw(now) {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  for (let y = 0; y < rows; y++)
+    for (let x = 0; x < cols; x++) drawCell(x, y, isSolid(x, y) ? '#30343d' : '#c9ccd1');
+  drawAim();
+  for (const half of halves) for (const c of cellsOf(half)) drawCell(c.x, c.y, half.color);
+  for (const ball of balls) drawBall(ball, now);
+}
+
+let last = 0;
+let owed = 0;  // seconds of simulation not yet run
+
+function frame(now) {
+  owed = Math.min(owed + (now - last) / 1000, 0.1);
+  last = now;
+  for (; owed >= STEP; owed -= STEP) if (state === 'playing') step();
+  draw(now);
+  requestAnimationFrame(frame);
+}
+
+new ResizeObserver(layout).observe(canvas);
+updateHud();
+show(
+  'ready',
+  'Boxed In',
+  matchMedia('(pointer: coarse)').matches
+    ? 'Wall off 75% of the board.\nPress where a wall should start, slide to pick its direction, and lift to build. Don\'t let a ball hit it before it\'s done.'
+    : 'Wall off 75% of the board.\nClick to build a wall. Right-click or press Space to turn it. Don\'t let a ball hit it before it\'s done.',
+  'Play',
+);
+requestAnimationFrame(frame);
+</script>
+</body>
+
+</html>
