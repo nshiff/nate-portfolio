@@ -2,7 +2,7 @@
 
 Live demo: https://nate-portfolio.onrender.com/
 
-Portfolio site built with Google Antigravity and Claude Code. Demos largely built with AI assistance (Gemini Canvas, Claude).
+Software portfolio site (Astro with React islands) built with Claude Code. Demos implemented with AI assistance (Gemini, Mistral Vibe, Claude, etc.).
 
 ```
 # running locally (requires Node 24)
