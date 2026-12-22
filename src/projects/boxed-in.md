@@ -21,6 +21,6 @@ Build walls to shrink the space the balls can reach, and fill 75% of the board t
 
 On a touchscreen, press where the wall should start, slide to pick its direction, and lift to build. Slide back to where you started to cancel. With a mouse, click to build, and right-click or press Space to turn the wall. The board takes the shape of your screen, so it's tall on a phone and wide on a desktop.
 
-Every ball has its own note, played when it bounces. More balls in less space means more bounces, so the soundtrack speeds up as the board fills.
+Every bounce plays the same blip, whether a ball hits a wall or another ball. More balls in less space means more bounces, so the soundtrack speeds up as the board fills.
 
 This project was created using AI-assisted development with <a href="https://claude.ai" target="_blank" rel="noopener noreferrer">Claude</a>.

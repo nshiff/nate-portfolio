@@ -134,12 +134,11 @@ function startLevel() {
   halves = [];
   aim = swipe = null;
   lives = level + 1;
-  balls = Array.from({ length: level + 1 }, (_, i) => ({
+  balls = Array.from({ length: level + 1 }, () => ({
     x: 1 + Math.random() * (cols - 2),
     y: 1 + Math.random() * (rows - 2),
     vx: Math.random() < 0.5 ? -BALL_SPEED : BALL_SPEED,
     vy: Math.random() < 0.5 ? -BALL_SPEED : BALL_SPEED,
-    pitch: 520 * 2 ** ([0, 3, 5, 7, 10][i % 5] / 12),
     lastBlip: 0,
   }));
   layout();
@@ -190,6 +189,24 @@ function moveBall(ball) {
   if (bounced) bounceSound(ball);
 }
 
+/** Balls that meet swap speeds along the axis they meet on, so each keeps BALL_SPEED on both axes. */
+function bounceOffEachOther() {
+  for (let i = 0; i < balls.length; i++)
+    for (let j = i + 1; j < balls.length; j++) {
+      const a = balls[i];
+      const b = balls[j];
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      if (Math.hypot(dx, dy) >= BALL_RADIUS * 2) continue;
+      const closingX = (b.vx - a.vx) * dx;
+      const closingY = (b.vy - a.vy) * dy;
+      if (closingX + closingY >= 0) continue;  // already moving apart
+      if (closingX < closingY) [a.vx, b.vx] = [b.vx, a.vx];
+      else [a.vy, b.vy] = [b.vy, a.vy];
+      bounceSound(a);
+    }
+}
+
 /** Fills every region that has no ball in it. */
 function fillEmptyRegions() {
   const reached = new Set();
@@ -206,6 +223,7 @@ function fillEmptyRegions() {
 
 function step() {
   balls.forEach(moveBall);
+  bounceOffEachOther();
 
   for (const half of [...halves]) {
     if (!halves.includes(half)) continue;
@@ -265,12 +283,12 @@ function tone(frequency, seconds, type, volume, delay = 0) {
   osc.stop(start + seconds);
 }
 
-/** Each ball has its own note, so more balls in less space plays as faster music. */
+/** Every bounce is the same blip, so more balls in less space plays as a faster beat. */
 function bounceSound(ball) {
   const now = performance.now();
   if (now - ball.lastBlip < 80) return;  // a ball in a tiny pocket would buzz
   ball.lastBlip = now;
-  tone(ball.pitch, 0.06, 'square', 0.04);
+  tone(620, 0.06, 'square', 0.04);
 }
 
 // ---- Screens ----
