@@ -2,7 +2,7 @@
 title: Fling
 description: Grab a sphere, a cube or an icosahedron and throw it across an endless floor.
 order: 240
-emoji: '🧊'
+emoji: '🟦'
 background: 'linear-gradient(135deg, #5b5bd6 0%, #8ccfc0 100%)'
 topics: [Physics, Simulation]
 tech: [Three.js, WebGL]
