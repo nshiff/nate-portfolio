@@ -948,7 +948,7 @@
           ["game.", 12, 6, "g", "eh ee", "m", 2],
         ],
       ];
-      const SONG_BEAT = 60 / 150;
+      const SONG_BEAT = 60 / 220;
       const VOICE_KEY_HZ = 110; // A2
       const BANDWIDTHS = [70, 100, 160, 250, 300];
       const FIXED_FORMANTS = [3500, 4500];
@@ -1096,7 +1096,13 @@
           Q: 1.5,
         });
         noise.connect(breath);
-        noise.connect(hissFilter).connect(hiss);
+        // Takes the edge off the brightest hiss, the s and z at 6000 Hz
+        const softener = new BiquadFilterNode(ctx, {
+          type: "lowpass",
+          frequency: 4500,
+          Q: 0.5,
+        });
+        noise.connect(hissFilter).connect(softener).connect(hiss);
         const vibrato = new OscillatorNode(ctx, { frequency: 5.5 });
         const vibratoDepth = gain(0, cords.detune);
         vibrato.connect(vibratoDepth);
@@ -1113,7 +1119,7 @@
             });
             voice.gain.linearRampToValueAtTime(key.voice * 0.16, t);
             breath.gain.linearRampToValueAtTime(key.breath * 0.16, t);
-            hiss.gain.linearRampToValueAtTime(key.hiss * 0.5, t);
+            hiss.gain.linearRampToValueAtTime(key.hiss * 0.35, t);
             hissFilter.frequency.linearRampToValueAtTime(key.hissHz, t);
           }
           for (const note of notes) {
