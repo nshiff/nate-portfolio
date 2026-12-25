@@ -15,7 +15,7 @@ frame:
   minHeight: 660px
 ---
 
-A set of instruments built with the browser's Web Audio API, with no recordings. Pick one, press Play, and watch its sound wave on the oscilloscope.
+A set of instruments built with the browser's Web Audio API, with no recordings. Pick one, press Play, and watch each of its voices on an oscilloscope of its own.
 
 **Techno** is improvised one bar at a time. A resonant filter gives the bass its squelch, and everything but the drums dips under each kick. Every four bars a few notes of the bass line change and the layers shift, so it never quite repeats.
 

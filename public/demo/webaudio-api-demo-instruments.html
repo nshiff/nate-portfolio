@@ -11,7 +11,6 @@
             --panel: #1d1b26;
             --raised: #2a2736;
             --well: #121018;
-            --line: #4a4560;
             --text: #eceaf3;
             --muted: #aaa5bd;
             --signal: #7df0a0;
@@ -48,7 +47,6 @@
 
         body>* {
             width: 100%;
-            max-width: 560px;
         }
 
         button:focus-visible,
@@ -57,23 +55,48 @@
             outline-offset: 2px;
         }
 
-        #scope {
-            display: block;
-            height: 130px;
+        #scopes {
+            display: grid;
+            grid-auto-rows: 1fr;
+            gap: 6px;
+            height: 170px;
+        }
+
+        #scopes.grid {
+            grid-template-columns: 1fr 1fr;
+        }
+
+        #scopes.grid> :last-child:nth-child(odd) {
+            grid-column: span 2;
+        }
+
+        .scope {
+            position: relative;
+            min-height: 0;
             background: var(--well);
-            border-radius: 10px;
+            border-radius: 8px;
         }
 
-        #scope path {
+        .scope svg {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        .scope .trace {
             fill: none;
-            stroke: var(--line);
             vector-effect: non-scaling-stroke;
-        }
-
-        #scope #trace {
             stroke: var(--signal);
             stroke-width: 1.5;
             stroke-linejoin: round;
+        }
+
+        .scope span {
+            position: absolute;
+            top: 4px;
+            left: 8px;
+            color: var(--muted);
+            font-size: 12px;
         }
 
         fieldset {
@@ -143,11 +166,7 @@
 </head>
 
 <body>
-    <svg id="scope" viewBox="0 -1 1 2" preserveAspectRatio="none" role="img"
-        aria-label="Oscilloscope showing the waveform of the active instrument">
-        <path d="M0 0 H1" />
-        <path id="trace" />
-    </svg>
+    <div id="scopes" role="group" aria-label="Oscilloscopes, one for each voice of the instrument"></div>
 
     <div class="controls">
         <button id="play" type="button">Play</button>
@@ -241,25 +260,27 @@
             slide: Math.random() < 0.25,
         });
 
-        function playTechno(ctx, out) {
+        function playTechno(ctx, [kickOut, bassOut, noiseOut, stabOut]) {
             const sources = sourceList();
             const noise = noiseBuffer(ctx);
 
             // Everything but the drums ducks under each kick, for the pumping feel
-            const pump = new GainNode(ctx);
-            pump.connect(out);
+            const bassPump = new GainNode(ctx);
+            bassPump.connect(bassOut);
+            const stabPump = new GainNode(ctx);
+            stabPump.connect(stabOut);
 
             const bassOsc = new OscillatorNode(ctx, { type: 'sawtooth', frequency: midiHz(TECHNO_ROOT) });
             const squelch = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 300, Q: 16 });
             const bassLevel = new GainNode(ctx, { gain: 0 });
-            bassOsc.connect(squelch).connect(bassLevel).connect(pump);
+            bassOsc.connect(squelch).connect(bassLevel).connect(bassPump);
             sources.start(bassOsc, 0);
 
             const stabFilter = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 1800, Q: 3 });
             const echo = new DelayNode(ctx, { delayTime: TECHNO_STEP * 3 });
             const feedback = new GainNode(ctx, { gain: 0.45 });
-            stabFilter.connect(pump);
-            stabFilter.connect(feedback).connect(echo).connect(pump);
+            stabFilter.connect(stabPump);
+            stabFilter.connect(feedback).connect(echo).connect(stabPump);
             echo.connect(feedback);
 
             // A level that jumps up, then dies away
@@ -274,14 +295,16 @@
                 const osc = new OscillatorNode(ctx);
                 osc.frequency.setValueAtTime(170, at);
                 osc.frequency.exponentialRampToValueAtTime(46, at + 0.09);
-                osc.connect(hit(at, 0.75, 0.32, out));
+                osc.connect(hit(at, 0.75, 0.32, kickOut));
                 sources.start(osc, at, at + 0.35);
-                pump.gain.setTargetAtTime(0.25, at, 0.004);
-                pump.gain.setTargetAtTime(1, at + 0.05, 0.07);
+                for (const pump of [bassPump, stabPump]) {
+                    pump.gain.setTargetAtTime(0.25, at, 0.004);
+                    pump.gain.setTargetAtTime(1, at + 0.05, 0.07);
+                }
             };
             const burst = (at, type, hz, level, seconds) => {
                 const source = new AudioBufferSourceNode(ctx, { buffer: noise, loop: true });
-                source.connect(new BiquadFilterNode(ctx, { type, frequency: hz })).connect(hit(at, level, seconds, out));
+                source.connect(new BiquadFilterNode(ctx, { type, frequency: hz })).connect(hit(at, level, seconds, noiseOut));
                 sources.start(source, at, at + seconds);
             };
             const stab = (at, transpose) => {
@@ -349,7 +372,8 @@
 
         /* Modelled on the sound hardware of 1980 maze games: three voices, each looping a waveform of
            32 steps with 16 levels, and everything updated 60 times a second.
-           A scene gives a length in frames and voices: frame => [hz, volume 0-15, wave] (or 0 for silence) */
+           A scene gives a length in frames and up to three voices: frame => [hz, volume 0-15, wave]
+           (or 0 for silence). Each voice renders to its own channel. */
         const drawWave = (shape) => {
             const points = Array.from({ length: 32 }, (_, i) => shape((i / 32) * 2 * Math.PI));
             const peak = Math.max(...points.map(Math.abs));
@@ -365,8 +389,10 @@
         function renderArcade({ frames, voices }) {
             const OVERSAMPLE = 2;
             const perFrame = CHIP_RATE / 60;
-            const out = new Float32Array(Math.floor(frames * perFrame));
-            for (const voice of voices) {
+            const length = Math.floor(frames * perFrame);
+            const channels = Array.from({ length: 3 }, () => new Float32Array(length));
+            voices.forEach((voice, v) => {
+                const out = channels[v];
                 let phase = 0;
                 for (let f = 0; f < frames; f++) {
                     const settings = voice(f);
@@ -383,8 +409,8 @@
                         }
                     }
                 }
-            }
-            return out;
+            });
+            return channels;
         }
 
         const FANFARE = {
@@ -458,15 +484,25 @@
             }
         }
 
-        function playArcade(ctx, out) {
+        /** A node that takes one channel per voice and sends each to its own output. */
+        function splitVoices(ctx, outs) {
+            const splitter = new ChannelSplitterNode(ctx, { numberOfOutputs: outs.length });
+            outs.forEach((out, i) => splitter.connect(out, i));
+            return splitter;
+        }
+
+        function playArcade(ctx, outs) {
             const game = arcadeGame();
             const sources = sourceList();
+            const voices = splitVoices(ctx, outs);
             const stopQueue = keepAhead(ctx, (at) => {
-                const samples = renderArcade(game.next().value);
-                const buffer = new AudioBuffer({ length: samples.length, sampleRate: CHIP_RATE });
-                buffer.copyToChannel(samples, 0);
+                const channels = renderArcade(game.next().value);
+                const buffer = new AudioBuffer({
+                    length: channels[0].length, numberOfChannels: channels.length, sampleRate: CHIP_RATE,
+                });
+                channels.forEach((samples, c) => buffer.copyToChannel(samples, c));
                 const source = new AudioBufferSourceNode(ctx, { buffer });
-                source.connect(out);
+                source.connect(voices);
                 sources.start(source, at);
                 return at + buffer.duration;
             });
@@ -482,7 +518,8 @@
            shift-register noise channel, 4-bit volumes, pitches rounded to the chip's timer, and
            everything updated 60 times a second. Shares its design with squash-court.html.
            A song gives a length in frames and, per channel, frame => settings (or 0 for silence):
-             a, b: [hz, volume 0-15, duty 0-3]   t: hz   n: [period 0-15, volume 0-15] */
+             a, b: [hz, volume 0-15, duty 0-3]   t: hz   n: [period 0-15, volume 0-15]
+           Returns one channel each for a, b, t and n, which sum to the chip's output. */
         function renderChip({ frames, a, b, t, n }) {
             const CPU = 1789773;
             const OVERSAMPLE = 4;
@@ -490,7 +527,8 @@
             const NOISE_PERIODS = [4, 8, 16, 32, 64, 96, 128, 160, 202, 254, 380, 508, 762, 1016, 2034, 4068];
             const perFrame = CHIP_RATE / 60;
             const dt = 1 / (CHIP_RATE * OVERSAMPLE);
-            const out = new Float32Array(Math.floor(frames * perFrame));
+            const length = Math.floor(frames * perFrame);
+            const channels = Array.from({ length: 4 }, () => new Float32Array(length));
 
             const pulse = (settings) => {
                 if (!settings || settings[1] < 0.5) return null;
@@ -501,8 +539,8 @@
 
             let frame = -1, pulseA, pulseB, triangleStep, noise;
             let phaseA = 0, phaseB = 0, phaseT = 0, phaseN = 0, register = 1;
-            let highpass = 0, last = 0;
-            for (let i = 0; i < out.length; i++) {
+            const highpass = [0, 0, 0, 0], last = [0, 0, 0, 0];
+            for (let i = 0; i < length; i++) {
                 const f = Math.floor(i / perFrame);
                 if (f !== frame) {
                     frame = f;
@@ -515,16 +553,16 @@
                         ? { step: (CPU / NOISE_PERIODS[hit[0]]) * dt, volume: Math.round(hit[1]) }
                         : null;
                 }
-                let sum = 0;
+                const sums = [0, 0, 0, 0];
                 for (let k = 0; k < OVERSAMPLE; k++) {
-                    let pulses = 0, hiss = 0;
+                    let levelA = 0, levelB = 0, hiss = 0;
                     if (pulseA) {
                         phaseA = (phaseA + pulseA.step) % 1;
-                        if (phaseA < pulseA.duty) pulses += pulseA.volume;
+                        if (phaseA < pulseA.duty) levelA = pulseA.volume;
                     }
                     if (pulseB) {
                         phaseB = (phaseB + pulseB.step) % 1;
-                        if (phaseB < pulseB.duty) pulses += pulseB.volume;
+                        if (phaseB < pulseB.duty) levelB = pulseB.volume;
                     }
                     // When silent the triangle holds its step, as on the chip
                     phaseT = (phaseT + triangleStep) % 1;
@@ -539,18 +577,31 @@
                         }
                         if (!(register & 1)) hiss = noise.volume;
                     }
-                    // The chip's own mixer, which squashes loud passages
+                    // The chip's own mixer, which squashes loud passages. Each channel gets
+                    // the share of the mixed level that its input made up.
+                    const pulses = levelA + levelB;
+                    if (pulses) {
+                        const mixed = 95.88 / (8128 / pulses + 100) / pulses;
+                        sums[0] += levelA * mixed;
+                        sums[1] += levelB * mixed;
+                    }
                     const rest = triangle / 8227 + hiss / 12241;
-                    sum += (pulses ? 95.88 / (8128 / pulses + 100) : 0) + (rest ? 159.79 / (1 / rest + 100) : 0);
+                    if (rest) {
+                        const mixed = 159.79 / (1 / rest + 100) / rest;
+                        sums[2] += (triangle / 8227) * mixed;
+                        sums[3] += (hiss / 12241) * mixed;
+                    }
                 }
-                const sample = sum / OVERSAMPLE;
-                if (!i) last = sample;
-                highpass = 0.992 * (highpass + sample - last);
-                last = sample;
-                // Ends at zero so that the loop doesn't click
-                out[i] = highpass * Math.min(1, (out.length - i) / 200);
+                channels.forEach((out, c) => {
+                    const sample = sums[c] / OVERSAMPLE;
+                    if (!i) last[c] = sample;
+                    highpass[c] = 0.992 * (highpass[c] + sample - last[c]);
+                    last[c] = sample;
+                    // Ends at zero so that the loop doesn't click
+                    out[i] = highpass[c] * Math.min(1, (length - i) / 200);
+                });
             }
-            return out;
+            return channels;
         }
 
         const FRAMES_PER_STEP = 7; // a step is a sixteenth note, so about 129 beats a minute
@@ -604,13 +655,15 @@
             };
         }
 
-        let nesSamples;
-        function playNes(ctx, out) {
-            nesSamples ??= renderChip(nesSong(NES_SCORE));
-            const buffer = new AudioBuffer({ length: nesSamples.length, sampleRate: CHIP_RATE });
-            buffer.copyToChannel(nesSamples, 0);
+        let nesChannels;
+        function playNes(ctx, outs) {
+            nesChannels ??= renderChip(nesSong(NES_SCORE));
+            const buffer = new AudioBuffer({
+                length: nesChannels[0].length, numberOfChannels: nesChannels.length, sampleRate: CHIP_RATE,
+            });
+            nesChannels.forEach((samples, c) => buffer.copyToChannel(samples, c));
             const source = new AudioBufferSourceNode(ctx, { buffer, loop: true });
-            source.connect(new GainNode(ctx, { gain: 1.6 })).connect(out);
+            source.connect(new GainNode(ctx, { gain: 1.6 })).connect(splitVoices(ctx, outs));
             source.start();
             return (when) => source.stop(when);
         }
@@ -781,7 +834,7 @@
             return { keys, notes, duration: t };
         }
 
-        function playVoice(ctx, out) {
+        function playVoice(ctx, [out]) {
             const gain = (value, to) => {
                 const node = new GainNode(ctx, { gain: value });
                 node.connect(to);
@@ -834,26 +887,30 @@
 
         // ---------- The instruments ----------
 
-        // play(ctx, out) starts the sound and returns a function that stops it at a given time
+        // play(ctx, outs) starts the sound, one output per voice, and returns a function that stops it at a given time
         const INSTRUMENTS = {
             techno: {
                 name: 'Techno',
                 about: 'Drums, acid bass, and stabs, improvised bar by bar',
+                voices: ['Kick', 'Bass', 'Hats & claps', 'Stabs'],
                 play: playTechno,
             },
             arcade: {
                 name: 'Arcade (1980)',
                 about: 'Sirens, chomps, and fanfares from a maze game that plays itself',
+                voices: ['Voice 1', 'Voice 2', 'Voice 3'],
                 play: playArcade,
             },
             nes: {
                 name: 'NES (1983)',
                 about: 'Two pulse waves, a triangle, and noise, playing a written score',
+                voices: ['Pulse 1 · melody', 'Pulse 2 · chords', 'Triangle · bass', 'Noise · drums'],
                 play: playNes,
             },
             voice: {
                 name: 'Voice',
                 about: 'A buzz and five filters sing “Take Me Out to the Ball Game”',
+                voices: ['Voice'],
                 play: playVoice,
             },
         };
@@ -862,7 +919,7 @@
 
         const $ = (id) => document.getElementById(id);
         const FADE_SECONDS = 0.015;
-        let ctx, mix, analyser;
+        let ctx, mix;
         let playing = null;
 
         function openAudio() {
@@ -871,11 +928,8 @@
                 if (navigator.audioSession) navigator.audioSession.type = 'playback';
                 ctx = new AudioContext();
                 mix = new DynamicsCompressorNode(ctx, { threshold: -12, ratio: 6 });
-                const samples = ctx.sampleRate * (SCOPE_SECONDS + SEARCH_SECONDS);
-                analyser = new AnalyserNode(ctx, { fftSize: 2 ** Math.ceil(Math.log2(samples)) });
                 // Half gain keeps the mix comfortable at full device volume
-                const output = new GainNode(ctx, { gain: 0.5 });
-                mix.connect(analyser).connect(output).connect(ctx.destination);
+                mix.connect(new GainNode(ctx, { gain: 0.5 })).connect(ctx.destination);
             }
             void ctx.resume();
         }
@@ -894,7 +948,12 @@
             openAudio();
             const bus = new GainNode(ctx);
             bus.connect(mix);
-            playing = { bus, stopSound: INSTRUMENTS[instrument].play(ctx, bus) };
+            // Each voice plays through its own analyser, which feeds its scope
+            const samples = ctx.sampleRate * (SCOPE_SECONDS + SEARCH_SECONDS);
+            const { voices, play } = INSTRUMENTS[instrument];
+            const analysers = voices.map(() => new AnalyserNode(ctx, { fftSize: 2 ** Math.ceil(Math.log2(samples)) }));
+            analysers.forEach((analyser) => analyser.connect(bus));
+            playing = { bus, analysers, stopSound: play(ctx, analysers) };
             if (!scopeFrame) scopeFrame = requestAnimationFrame(drawScope);
         }
 
@@ -902,26 +961,63 @@
 
         const SCOPE_SECONDS = 0.025;
         const SEARCH_SECONDS = 0.0125; // just over one cycle of 82 Hz, the lowest note of the NES bass
+        // Each scope scales to its loudest recent peak, so that quiet voices like the hats still show;
+        // the floor keeps near-silence flat instead of magnifying it
+        const MIN_RANGE = 0.02;
+        const RANGE_DECAY = 0.98; // per frame
         let scopeFrame = 0;
+        let scopes = [];
+
+        function showScopes() {
+            const { voices } = INSTRUMENTS[instrument];
+            const svg = 'http://www.w3.org/2000/svg';
+            $('scopes').classList.toggle('grid', voices.length > 1);
+            scopes = voices.map((label) => {
+                const cell = document.createElement('div');
+                cell.className = 'scope';
+                const scope = document.createElementNS(svg, 'svg');
+                Object.entries({ viewBox: '0 -1 1 2', preserveAspectRatio: 'none', role: 'img' })
+                    .forEach(([name, value]) => scope.setAttribute(name, value));
+                scope.setAttribute('aria-label', `Oscilloscope showing the waveform of ${label.toLowerCase()}`);
+                const trace = document.createElementNS(svg, 'path');
+                trace.classList.add('trace');
+                scope.append(trace);
+                cell.append(scope);
+                if (voices.length > 1) {
+                    const name = document.createElement('span');
+                    name.textContent = label;
+                    cell.append(name);
+                }
+                return { cell, trace, range: MIN_RANGE };
+            });
+            $('scopes').replaceChildren(...scopes.map(({ cell }) => cell));
+        }
 
         function drawScope() {
             if (!playing) {
-                $('trace').removeAttribute('d');
+                scopes.forEach(({ trace }) => trace.removeAttribute('d'));
                 scopeFrame = 0;
                 return;
             }
-            const samples = new Float32Array(analyser.fftSize);
-            analyser.getFloatTimeDomainData(samples);
             const width = Math.round(ctx.sampleRate * SCOPE_SECONDS);
-            const latest = samples.length - width;
-            // Start each sweep at the deepest dip, so that a steady note stands still
-            let from = latest - Math.floor(ctx.sampleRate * SEARCH_SECONDS);
-            for (let i = from; i < latest; i++) {
-                if (samples[i] < samples[from]) from = i;
-            }
-            const points = Array.from(samples.subarray(from, from + width), (v, i) =>
-                `${(i / (width - 1)).toFixed(4)} ${(-v).toFixed(3)}`);
-            $('trace').setAttribute('d', `M${points.join('L')}`);
+            playing.analysers.forEach((analyser, index) => {
+                const scope = scopes[index];
+                const samples = new Float32Array(analyser.fftSize);
+                analyser.getFloatTimeDomainData(samples);
+                const latest = samples.length - width;
+                // Start each sweep at the deepest dip, so that a steady note stands still
+                let from = latest - Math.floor(ctx.sampleRate * SEARCH_SECONDS);
+                for (let i = from; i < latest; i++) {
+                    if (samples[i] < samples[from]) from = i;
+                }
+                const sweep = samples.subarray(from, from + width);
+                const peak = sweep.reduce((max, x) => Math.max(max, Math.abs(x)), 0);
+                scope.range = Math.max(peak, scope.range * RANGE_DECAY, MIN_RANGE);
+                const scale = 0.9 / scope.range;
+                const points = Array.from(sweep, (v, i) =>
+                    `${(i / (width - 1)).toFixed(4)} ${(-v * scale).toFixed(3)}`);
+                scope.trace.setAttribute('d', `M${points.join('L')}`);
+            });
             scopeFrame = requestAnimationFrame(drawScope);
         }
 
@@ -940,6 +1036,7 @@
             input.addEventListener('change', () => {
                 instrument = id;
                 document.body.dataset.instrument = id;
+                showScopes();
                 if (playing) start();
             });
             const title = document.createElement('span');
@@ -957,8 +1054,9 @@
         });
 
         showPlaying();
+        showScopes();
         // Rendering takes a moment, so do it before the first press
-        setTimeout(() => { nesSamples ??= renderChip(nesSong(NES_SCORE)); });
+        setTimeout(() => { nesChannels ??= renderChip(nesSong(NES_SCORE)); });
     </script>
 </body>
 
