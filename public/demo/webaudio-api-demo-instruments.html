@@ -139,19 +139,6 @@
             cursor: pointer;
         }
 
-        .volume {
-            flex: 1 1 140px;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            color: var(--muted);
-        }
-
-        .volume input {
-            flex: 1;
-            min-width: 0;
-            height: 44px;
-        }
     </style>
 </head>
 
@@ -164,7 +151,6 @@
 
     <div class="controls">
         <button id="play" type="button">Play</button>
-        <label class="volume">Volume <input id="volume" type="range" min="0" max="100" value="70"></label>
     </div>
 
     <fieldset>
@@ -876,10 +862,8 @@
 
         const $ = (id) => document.getElementById(id);
         const FADE_SECONDS = 0.015;
-        let ctx, mix, volumeNode, analyser;
+        let ctx, mix, analyser;
         let playing = null;
-
-        const volumeGain = () => ($('volume').value / 100) ** 2;
 
         function openAudio() {
             if (!ctx) {
@@ -889,9 +873,9 @@
                 mix = new DynamicsCompressorNode(ctx, { threshold: -12, ratio: 6 });
                 const samples = ctx.sampleRate * (SCOPE_SECONDS + SEARCH_SECONDS);
                 analyser = new AnalyserNode(ctx, { fftSize: 2 ** Math.ceil(Math.log2(samples)) });
-                volumeNode = new GainNode(ctx, { gain: volumeGain() });
-                // The scope listens before the volume, so turning it down doesn't flatten the picture
-                mix.connect(analyser).connect(volumeNode).connect(ctx.destination);
+                // Half gain keeps the mix comfortable at full device volume
+                const output = new GainNode(ctx, { gain: 0.5 });
+                mix.connect(analyser).connect(output).connect(ctx.destination);
             }
             void ctx.resume();
         }
@@ -970,9 +954,6 @@
             if (playing) stop();
             else start();
             showPlaying();
-        });
-        $('volume').addEventListener('input', () => {
-            volumeNode?.gain.setTargetAtTime(volumeGain(), ctx.currentTime, 0.02);
         });
 
         showPlaying();
