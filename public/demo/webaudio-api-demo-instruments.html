@@ -1,1063 +1,1347 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-
-<head>
-    <meta charset="UTF-8">
-    <link rel="icon" href="data:,">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" href="data:," />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>WebAudio API Demo Instruments</title>
     <style>
-        :root {
-            --panel: #1d1b26;
-            --raised: #2a2736;
-            --well: #121018;
-            --text: #eceaf3;
-            --muted: #aaa5bd;
-            --signal: #7df0a0;
-        }
+      :root {
+        --panel: #1d1b26;
+        --raised: #2a2736;
+        --well: #121018;
+        --text: #eceaf3;
+        --muted: #aaa5bd;
+        --signal: #7df0a0;
+      }
 
-        body[data-instrument="arcade"] {
-            --signal: #ffd93b;
-        }
+      body[data-instrument="arcade"] {
+        --signal: #ffd93b;
+      }
 
-        body[data-instrument="nes"] {
-            --signal: #ff7a6b;
-        }
+      body[data-instrument="nes"] {
+        --signal: #ff7a6b;
+      }
 
-        body[data-instrument="voice"] {
-            --signal: #ff9ecb;
-        }
+      body[data-instrument="voice"] {
+        --signal: #ff9ecb;
+      }
 
-        * {
-            box-sizing: border-box;
-        }
+      * {
+        box-sizing: border-box;
+      }
 
-        body {
-            margin: 0;
-            min-height: 100vh;
-            padding: 16px;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 14px;
-            background: var(--panel);
-            color: var(--text);
-            font: 15px/1.4 system-ui, sans-serif;
-        }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        padding: 16px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 14px;
+        background: var(--panel);
+        color: var(--text);
+        font:
+          15px/1.4 system-ui,
+          sans-serif;
+      }
 
-        body>* {
-            width: 100%;
-        }
+      body > * {
+        width: 100%;
+      }
 
-        button:focus-visible,
-        input:focus-visible {
-            outline: 2px solid var(--signal);
-            outline-offset: 2px;
-        }
+      button:focus-visible,
+      input:focus-visible {
+        outline: 2px solid var(--signal);
+        outline-offset: 2px;
+      }
 
-        #scopes {
-            display: grid;
-            grid-auto-rows: 1fr;
-            gap: 6px;
-            height: 170px;
-        }
+      #scopes {
+        display: grid;
+        grid-auto-rows: 1fr;
+        gap: 6px;
+        height: 170px;
+      }
 
-        #scopes.grid {
-            grid-template-columns: 1fr 1fr;
-        }
+      #scopes.grid {
+        grid-template-columns: 1fr 1fr;
+      }
 
-        #scopes.grid> :last-child:nth-child(odd) {
-            grid-column: span 2;
-        }
+      #scopes.grid > :last-child:nth-child(odd) {
+        grid-column: span 2;
+      }
 
-        .scope {
-            position: relative;
-            min-height: 0;
-            background: var(--well);
-            border-radius: 8px;
-        }
+      .scope {
+        position: relative;
+        min-height: 0;
+        background: var(--well);
+        border-radius: 8px;
+      }
 
-        .scope svg {
-            display: block;
-            width: 100%;
-            height: 100%;
-        }
+      .scope svg {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
 
-        .scope .trace {
-            fill: none;
-            vector-effect: non-scaling-stroke;
-            stroke: var(--signal);
-            stroke-width: 1.5;
-            stroke-linejoin: round;
-        }
+      .scope .trace {
+        fill: none;
+        vector-effect: non-scaling-stroke;
+        stroke: var(--signal);
+        stroke-width: 1.5;
+        stroke-linejoin: round;
+      }
 
-        .scope span {
-            position: absolute;
-            top: 4px;
-            left: 8px;
-            color: var(--muted);
-            font-size: 12px;
-        }
+      .scope span {
+        position: absolute;
+        top: 4px;
+        left: 8px;
+        color: var(--muted);
+        font-size: 12px;
+      }
 
-        fieldset {
-            margin: 0;
-            padding: 0;
-            border: 0;
-            min-width: 0;
-        }
+      fieldset {
+        margin: 0;
+        padding: 0;
+        border: 0;
+        min-width: 0;
+      }
 
-        legend {
-            padding: 0 0 6px;
-            color: var(--muted);
-        }
+      legend {
+        padding: 0 0 6px;
+        color: var(--muted);
+      }
 
-        input {
-            accent-color: var(--signal);
-        }
+      input {
+        accent-color: var(--signal);
+      }
 
-        #instruments {
-            display: grid;
-            gap: 8px;
-        }
+      #instruments {
+        display: grid;
+        gap: 8px;
+      }
 
-        #instruments label {
-            display: grid;
-            grid-template-columns: auto 1fr;
-            align-items: center;
-            gap: 0 12px;
-            padding: 10px 14px;
-            background: var(--raised);
-            border: 1px solid transparent;
-            border-radius: 8px;
-            cursor: pointer;
-        }
+      #instruments label {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        align-items: center;
+        gap: 0 12px;
+        padding: 10px 14px;
+        background: var(--raised);
+        border: 1px solid transparent;
+        border-radius: 8px;
+        cursor: pointer;
+      }
 
-        #instruments label:has(:checked) {
-            border-color: var(--signal);
-        }
+      #instruments label:has(:checked) {
+        border-color: var(--signal);
+      }
 
-        #instruments small {
-            grid-column: 2;
-            color: var(--muted);
-            font-size: 13px;
-        }
+      #instruments small {
+        grid-column: 2;
+        color: var(--muted);
+        font-size: 13px;
+      }
 
-        .controls {
-            display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            gap: 4px 16px;
-        }
+      .controls {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px 16px;
+      }
 
-        button {
-            min-height: 44px;
-            flex: 1 0 168px;
-            padding: 0 18px;
-            border: 0;
-            border-radius: 6px;
-            background: var(--signal);
-            color: #1a1420;
-            font: inherit;
-            font-weight: 700;
-            cursor: pointer;
-        }
-
+      button {
+        min-height: 44px;
+        flex: 1 0 168px;
+        padding: 0 18px;
+        border: 0;
+        border-radius: 6px;
+        background: var(--signal);
+        color: #1a1420;
+        font: inherit;
+        font-weight: 700;
+        cursor: pointer;
+      }
     </style>
-</head>
+  </head>
 
-<body>
-    <div id="scopes" role="group" aria-label="Oscilloscopes, one for each voice of the instrument"></div>
+  <body>
+    <div
+      id="scopes"
+      role="group"
+      aria-label="Oscilloscopes, one for each voice of the instrument"
+    ></div>
 
     <div class="controls">
-        <button id="play" type="button">Play</button>
+      <button id="play" type="button">Play</button>
     </div>
 
     <fieldset>
-        <legend>Instrument</legend>
-        <div id="instruments"></div>
+      <legend>Instrument</legend>
+      <div id="instruments"></div>
     </fieldset>
 
     <script>
-        // ---------- Scheduling ahead ----------
+      // ---------- Scheduling ahead ----------
 
-        // Background tabs run timers only once a second, so stay further ahead than that
-        const AHEAD_SECONDS = 2;
+      // Background tabs run timers only once a second, so stay further ahead than that
+      const AHEAD_SECONDS = 2;
 
-        /** Calls next(time) to queue each stretch of sound; next returns when the following one starts. */
-        function keepAhead(ctx, next) {
-            // On a whole sample, so that back-to-back buffers join without a gap
-            const soon = () => Math.ceil((ctx.currentTime + 0.05) * ctx.sampleRate) / ctx.sampleRate;
-            let at = soon();
-            const fill = () => {
-                if (at < ctx.currentTime) at = soon();
-                while (at < ctx.currentTime + AHEAD_SECONDS) at = next(at);
-            };
-            fill();
-            const timer = setInterval(fill, 250);
-            return () => clearInterval(timer);
-        }
+      /** Calls next(time) to queue each stretch of sound; next returns when the following one starts. */
+      function keepAhead(ctx, next) {
+        // On a whole sample, so that back-to-back buffers join without a gap
+        const soon = () =>
+          Math.ceil((ctx.currentTime + 0.05) * ctx.sampleRate) / ctx.sampleRate;
+        let at = soon();
+        const fill = () => {
+          if (at < ctx.currentTime) at = soon();
+          while (at < ctx.currentTime + AHEAD_SECONDS) at = next(at);
+        };
+        fill();
+        const timer = setInterval(fill, 250);
+        return () => clearInterval(timer);
+      }
 
-        /** Remembers the sources still to finish, so that they can all be stopped together. */
-        function sourceList() {
-            const sources = new Set();
-            return {
-                start(source, at, until) {
-                    source.addEventListener('ended', () => sources.delete(source));
-                    source.start(at);
-                    if (until) source.stop(until);
-                    sources.add(source);
-                },
-                stop: (when) => sources.forEach((source) => source.stop(when)),
-            };
-        }
+      /** Remembers the sources still to finish, so that they can all be stopped together. */
+      function sourceList() {
+        const sources = new Set();
+        return {
+          start(source, at, until) {
+            source.addEventListener("ended", () => sources.delete(source));
+            source.start(at);
+            if (until) source.stop(until);
+            sources.add(source);
+          },
+          stop: (when) => sources.forEach((source) => source.stop(when)),
+        };
+      }
 
-        // ---------- Raw noise ----------
+      // ---------- Raw noise ----------
 
-        /** Two seconds of full-strength white noise, the raw material for consonants and drums. */
-        function noiseBuffer(ctx) {
-            const buffer = new AudioBuffer({ length: ctx.sampleRate * 2, sampleRate: ctx.sampleRate });
-            const samples = buffer.getChannelData(0);
-            for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
-            return buffer;
-        }
+      /** Two seconds of full-strength white noise, the raw material for consonants and drums. */
+      function noiseBuffer(ctx) {
+        const buffer = new AudioBuffer({
+          length: ctx.sampleRate * 2,
+          sampleRate: ctx.sampleRate,
+        });
+        const samples = buffer.getChannelData(0);
+        for (let i = 0; i < samples.length; i++)
+          samples[i] = Math.random() * 2 - 1;
+        return buffer;
+      }
 
-        // ---------- Notes ----------
+      // ---------- Notes ----------
 
-        const midiHz = (midi) => 440 * 2 ** ((midi - 69) / 12);
-        const SEMITONES = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
-        const noteMidi = (name) => {
-            const [, letter, sharp, octave] = /^([A-G])(#?)(\d)$/.exec(name);
-            return SEMITONES[letter] + (sharp ? 1 : 0) + (Number(octave) + 1) * 12;
+      const midiHz = (midi) => 440 * 2 ** ((midi - 69) / 12);
+      const SEMITONES = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+      const noteMidi = (name) => {
+        const [, letter, sharp, octave] = /^([A-G])(#?)(\d)$/.exec(name);
+        return SEMITONES[letter] + (sharp ? 1 : 0) + (Number(octave) + 1) * 12;
+      };
+
+      /** 'A4:2 -:1' (note:steps, - for a rest) to one entry per frame: [hz, frames into the note, its length] */
+      const readNotes = (line, framesPerStep) =>
+        line.split(" ").flatMap((word) => {
+          const [name, steps] = word.split(":");
+          const length = steps * framesPerStep;
+          return Array.from({ length }, (_, age) =>
+            name === "-" ? null : [midiHz(noteMidi(name)), age, length],
+          );
+        });
+
+      // ---------- Techno: improvised one bar at a time ----------
+
+      const TECHNO_STEP = 60 / 132 / 4; // a sixteenth note
+      const TECHNO_ROOT = 33; // A1
+      // Four bars each, round and round
+      const SECTIONS = [
+        { kick: true, bass: true },
+        { kick: true, bass: true, hats: true },
+        { kick: true, bass: true, hats: true, clap: true },
+        { kick: true, bass: true, hats: true, clap: true, stabs: true },
+        { bass: true, stabs: true },
+        { kick: true, bass: true, hats: true, clap: true, stabs: true },
+      ];
+      const STAB_RHYTHMS = [
+        [3, 6, 11],
+        [0, 3, 6, 10],
+        [2, 7, 10],
+        [6, 14],
+      ];
+      const pick = (list) => list[Math.floor(Math.random() * list.length)];
+
+      const bassStep = () => ({
+        on: Math.random() < 0.72,
+        semitone: pick([0, 0, 0, 0, 3, 5, 7, 10, 12, 12]),
+        accent: Math.random() < 0.3,
+        slide: Math.random() < 0.25,
+      });
+
+      function playTechno(ctx, [kickOut, bassOut, noiseOut, stabOut]) {
+        const sources = sourceList();
+        const noise = noiseBuffer(ctx);
+
+        // Everything but the drums ducks under each kick, for the pumping feel
+        const bassPump = new GainNode(ctx);
+        bassPump.connect(bassOut);
+        const stabPump = new GainNode(ctx);
+        stabPump.connect(stabOut);
+
+        const bassOsc = new OscillatorNode(ctx, {
+          type: "sawtooth",
+          frequency: midiHz(TECHNO_ROOT),
+        });
+        const squelch = new BiquadFilterNode(ctx, {
+          type: "lowpass",
+          frequency: 300,
+          Q: 16,
+        });
+        const bassLevel = new GainNode(ctx, { gain: 0 });
+        bassOsc.connect(squelch).connect(bassLevel).connect(bassPump);
+        sources.start(bassOsc, 0);
+
+        const stabFilter = new BiquadFilterNode(ctx, {
+          type: "lowpass",
+          frequency: 1800,
+          Q: 3,
+        });
+        const echo = new DelayNode(ctx, { delayTime: TECHNO_STEP * 3 });
+        const feedback = new GainNode(ctx, { gain: 0.45 });
+        stabFilter.connect(stabPump);
+        stabFilter.connect(feedback).connect(echo).connect(stabPump);
+        echo.connect(feedback);
+
+        // A level that jumps up, then dies away
+        const hit = (at, level, seconds, to) => {
+          const node = new GainNode(ctx, { gain: 0 });
+          node.gain.setValueAtTime(level, at);
+          node.gain.exponentialRampToValueAtTime(0.001, at + seconds);
+          node.connect(to);
+          return node;
+        };
+        const kick = (at) => {
+          const osc = new OscillatorNode(ctx);
+          osc.frequency.setValueAtTime(170, at);
+          osc.frequency.exponentialRampToValueAtTime(46, at + 0.09);
+          osc.connect(hit(at, 0.75, 0.32, kickOut));
+          sources.start(osc, at, at + 0.35);
+          for (const pump of [bassPump, stabPump]) {
+            pump.gain.setTargetAtTime(0.25, at, 0.004);
+            pump.gain.setTargetAtTime(1, at + 0.05, 0.07);
+          }
+        };
+        const burst = (at, type, hz, level, seconds) => {
+          const source = new AudioBufferSourceNode(ctx, {
+            buffer: noise,
+            loop: true,
+          });
+          source
+            .connect(new BiquadFilterNode(ctx, { type, frequency: hz }))
+            .connect(hit(at, level, seconds, noiseOut));
+          sources.start(source, at, at + seconds);
+        };
+        const stab = (at, transpose) => {
+          const envelope = hit(at, 0.08, 0.22, stabFilter);
+          for (const semitone of [0, 3, 7, 10]) {
+            const osc = new OscillatorNode(ctx, {
+              type: "sawtooth",
+              frequency: midiHz(TECHNO_ROOT + 24 + semitone + transpose),
+              detune: Math.random() * 16 - 8,
+            });
+            osc.connect(envelope);
+            sources.start(osc, at, at + 0.25);
+          }
+        };
+        const playBassStep = (
+          { on, semitone, accent, slide },
+          at,
+          openness,
+        ) => {
+          if (!on) return;
+          const hz = midiHz(TECHNO_ROOT + semitone);
+          if (slide) bassOsc.frequency.setTargetAtTime(hz, at, 0.03);
+          else bassOsc.frequency.setValueAtTime(hz, at);
+          const closed = 180 * 4 ** openness;
+          squelch.frequency.setTargetAtTime(
+            closed * (accent ? 7 : 4),
+            at,
+            0.004,
+          );
+          squelch.frequency.setTargetAtTime(
+            closed,
+            at + 0.02,
+            accent ? 0.07 : 0.04,
+          );
+          bassLevel.gain.setTargetAtTime(accent ? 0.3 : 0.2, at, 0.003);
+          bassLevel.gain.setTargetAtTime(
+            0,
+            at + TECHNO_STEP * (slide ? 0.95 : 0.6),
+            0.012,
+          );
         };
 
-        /** 'A4:2 -:1' (note:steps, - for a rest) to one entry per frame: [hz, frames into the note, its length] */
-        const readNotes = (line, framesPerStep) => line.split(' ').flatMap((word) => {
-            const [name, steps] = word.split(':');
-            const length = steps * framesPerStep;
-            return Array.from({ length }, (_, age) => name === '-' ? null : [midiHz(noteMidi(name)), age, length]);
+        const riff = Array.from({ length: 16 }, bassStep);
+        riff[0] = { on: true, semitone: 0, accent: true, slide: false };
+        let bar = 0,
+          stabSteps = STAB_RHYTHMS[0],
+          transpose = 0;
+
+        const stopQueue = keepAhead(ctx, (at) => {
+          const layers = SECTIONS[Math.floor(bar / 4) % SECTIONS.length];
+          if (bar && bar % 4 === 0) {
+            // Change a few notes at a time, so that the riff evolves but stays familiar
+            for (let i = 0; i < 3; i++)
+              riff[1 + Math.floor(Math.random() * 15)] = bassStep();
+            stabSteps = pick(STAB_RHYTHMS);
+            transpose = pick([0, 0, 3, 5]);
+          }
+          for (let step = 0; step < 16; step++) {
+            const t = at + step * TECHNO_STEP;
+            if (layers.kick && step % 4 === 0) kick(t);
+            if (layers.clap && step % 8 === 4) {
+              burst(t, "bandpass", 1500, 0.3, 0.03);
+              burst(t + 0.02, "bandpass", 1500, 0.5, 0.16);
+            }
+            if (layers.hats) {
+              if (step % 4 === 2) burst(t, "highpass", 8000, 0.16, 0.16);
+              else
+                burst(t, "highpass", 9500, 0.04 + Math.random() * 0.05, 0.04);
+            }
+            // The filter opens and closes over 16 bars
+            const openness =
+              0.5 - 0.5 * Math.cos(((bar + step / 16) / 16) * 2 * Math.PI);
+            if (layers.bass) playBassStep(riff[step], t, openness);
+            if (layers.stabs && stabSteps.includes(step)) stab(t, transpose);
+          }
+          bar++;
+          return at + 16 * TECHNO_STEP;
         });
+        return (when) => {
+          stopQueue();
+          sources.stop(when);
+        };
+      }
 
-        // ---------- Techno: improvised one bar at a time ----------
+      // ---------- Arcade: a game nobody is playing, made up as it goes ----------
 
-        const TECHNO_STEP = 60 / 132 / 4; // a sixteenth note
-        const TECHNO_ROOT = 33; // A1
-        // Four bars each, round and round
-        const SECTIONS = [
-            { kick: true, bass: true },
-            { kick: true, bass: true, hats: true },
-            { kick: true, bass: true, hats: true, clap: true },
-            { kick: true, bass: true, hats: true, clap: true, stabs: true },
-            { bass: true, stabs: true },
-            { kick: true, bass: true, hats: true, clap: true, stabs: true },
-        ];
-        const STAB_RHYTHMS = [[3, 6, 11], [0, 3, 6, 10], [2, 7, 10], [6, 14]];
-        const pick = (list) => list[Math.floor(Math.random() * list.length)];
-
-        const bassStep = () => ({
-            on: Math.random() < 0.72,
-            semitone: pick([0, 0, 0, 0, 3, 5, 7, 10, 12, 12]),
-            accent: Math.random() < 0.3,
-            slide: Math.random() < 0.25,
-        });
-
-        function playTechno(ctx, [kickOut, bassOut, noiseOut, stabOut]) {
-            const sources = sourceList();
-            const noise = noiseBuffer(ctx);
-
-            // Everything but the drums ducks under each kick, for the pumping feel
-            const bassPump = new GainNode(ctx);
-            bassPump.connect(bassOut);
-            const stabPump = new GainNode(ctx);
-            stabPump.connect(stabOut);
-
-            const bassOsc = new OscillatorNode(ctx, { type: 'sawtooth', frequency: midiHz(TECHNO_ROOT) });
-            const squelch = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 300, Q: 16 });
-            const bassLevel = new GainNode(ctx, { gain: 0 });
-            bassOsc.connect(squelch).connect(bassLevel).connect(bassPump);
-            sources.start(bassOsc, 0);
-
-            const stabFilter = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 1800, Q: 3 });
-            const echo = new DelayNode(ctx, { delayTime: TECHNO_STEP * 3 });
-            const feedback = new GainNode(ctx, { gain: 0.45 });
-            stabFilter.connect(stabPump);
-            stabFilter.connect(feedback).connect(echo).connect(stabPump);
-            echo.connect(feedback);
-
-            // A level that jumps up, then dies away
-            const hit = (at, level, seconds, to) => {
-                const node = new GainNode(ctx, { gain: 0 });
-                node.gain.setValueAtTime(level, at);
-                node.gain.exponentialRampToValueAtTime(0.001, at + seconds);
-                node.connect(to);
-                return node;
-            };
-            const kick = (at) => {
-                const osc = new OscillatorNode(ctx);
-                osc.frequency.setValueAtTime(170, at);
-                osc.frequency.exponentialRampToValueAtTime(46, at + 0.09);
-                osc.connect(hit(at, 0.75, 0.32, kickOut));
-                sources.start(osc, at, at + 0.35);
-                for (const pump of [bassPump, stabPump]) {
-                    pump.gain.setTargetAtTime(0.25, at, 0.004);
-                    pump.gain.setTargetAtTime(1, at + 0.05, 0.07);
-                }
-            };
-            const burst = (at, type, hz, level, seconds) => {
-                const source = new AudioBufferSourceNode(ctx, { buffer: noise, loop: true });
-                source.connect(new BiquadFilterNode(ctx, { type, frequency: hz })).connect(hit(at, level, seconds, noiseOut));
-                sources.start(source, at, at + seconds);
-            };
-            const stab = (at, transpose) => {
-                const envelope = hit(at, 0.08, 0.22, stabFilter);
-                for (const semitone of [0, 3, 7, 10]) {
-                    const osc = new OscillatorNode(ctx, {
-                        type: 'sawtooth',
-                        frequency: midiHz(TECHNO_ROOT + 24 + semitone + transpose),
-                        detune: Math.random() * 16 - 8,
-                    });
-                    osc.connect(envelope);
-                    sources.start(osc, at, at + 0.25);
-                }
-            };
-            const playBassStep = ({ on, semitone, accent, slide }, at, openness) => {
-                if (!on) return;
-                const hz = midiHz(TECHNO_ROOT + semitone);
-                if (slide) bassOsc.frequency.setTargetAtTime(hz, at, 0.03);
-                else bassOsc.frequency.setValueAtTime(hz, at);
-                const closed = 180 * 4 ** openness;
-                squelch.frequency.setTargetAtTime(closed * (accent ? 7 : 4), at, 0.004);
-                squelch.frequency.setTargetAtTime(closed, at + 0.02, accent ? 0.07 : 0.04);
-                bassLevel.gain.setTargetAtTime(accent ? 0.3 : 0.2, at, 0.003);
-                bassLevel.gain.setTargetAtTime(0, at + TECHNO_STEP * (slide ? 0.95 : 0.6), 0.012);
-            };
-
-            const riff = Array.from({ length: 16 }, bassStep);
-            riff[0] = { on: true, semitone: 0, accent: true, slide: false };
-            let bar = 0, stabSteps = STAB_RHYTHMS[0], transpose = 0;
-
-            const stopQueue = keepAhead(ctx, (at) => {
-                const layers = SECTIONS[Math.floor(bar / 4) % SECTIONS.length];
-                if (bar && bar % 4 === 0) {
-                    // Change a few notes at a time, so that the riff evolves but stays familiar
-                    for (let i = 0; i < 3; i++) riff[1 + Math.floor(Math.random() * 15)] = bassStep();
-                    stabSteps = pick(STAB_RHYTHMS);
-                    transpose = pick([0, 0, 3, 5]);
-                }
-                for (let step = 0; step < 16; step++) {
-                    const t = at + step * TECHNO_STEP;
-                    if (layers.kick && step % 4 === 0) kick(t);
-                    if (layers.clap && step % 8 === 4) {
-                        burst(t, 'bandpass', 1500, 0.3, 0.03);
-                        burst(t + 0.02, 'bandpass', 1500, 0.5, 0.16);
-                    }
-                    if (layers.hats) {
-                        if (step % 4 === 2) burst(t, 'highpass', 8000, 0.16, 0.16);
-                        else burst(t, 'highpass', 9500, 0.04 + Math.random() * 0.05, 0.04);
-                    }
-                    // The filter opens and closes over 16 bars
-                    const openness = 0.5 - 0.5 * Math.cos(((bar + step / 16) / 16) * 2 * Math.PI);
-                    if (layers.bass) playBassStep(riff[step], t, openness);
-                    if (layers.stabs && stabSteps.includes(step)) stab(t, transpose);
-                }
-                bar++;
-                return at + 16 * TECHNO_STEP;
-            });
-            return (when) => {
-                stopQueue();
-                sources.stop(when);
-            };
-        }
-
-        // ---------- Arcade: a game nobody is playing, made up as it goes ----------
-
-        /* Modelled on the sound hardware of 1980 maze games: three voices, each looping a waveform of
+      /* Modelled on the sound hardware of 1980 maze games: three voices, each looping a waveform of
            32 steps with 16 levels, and everything updated 60 times a second.
            A scene gives a length in frames and up to three voices: frame => [hz, volume 0-15, wave]
            (or 0 for silence). Each voice renders to its own channel. */
-        const drawWave = (shape) => {
-            const points = Array.from({ length: 32 }, (_, i) => shape((i / 32) * 2 * Math.PI));
-            const peak = Math.max(...points.map(Math.abs));
-            return points.map((v) => Math.round((v / peak) * 7.5 + 7.5) / 7.5 - 1);
-        };
-        const CHIP_RATE = 44100; // for both the arcade and NES renderers
-        const ARCADE_WAVES = {
-            round: drawWave((x) => Math.sin(x)),
-            reedy: drawWave((x) => Math.sin(x) + 0.6 * Math.sin(2 * x) + 0.5 * Math.sin(3 * x)),
-            hollow: drawWave((x) => Math.sin(x) + 0.5 * Math.sin(3 * x) + 0.3 * Math.sin(5 * x)),
-        };
+      const drawWave = (shape) => {
+        const points = Array.from({ length: 32 }, (_, i) =>
+          shape((i / 32) * 2 * Math.PI),
+        );
+        const peak = Math.max(...points.map(Math.abs));
+        return points.map((v) => Math.round((v / peak) * 7.5 + 7.5) / 7.5 - 1);
+      };
+      const CHIP_RATE = 44100; // for both the arcade and NES renderers
+      const ARCADE_WAVES = {
+        round: drawWave((x) => Math.sin(x)),
+        reedy: drawWave(
+          (x) => Math.sin(x) + 0.6 * Math.sin(2 * x) + 0.5 * Math.sin(3 * x),
+        ),
+        hollow: drawWave(
+          (x) => Math.sin(x) + 0.5 * Math.sin(3 * x) + 0.3 * Math.sin(5 * x),
+        ),
+      };
 
-        function renderArcade({ frames, voices }) {
-            const OVERSAMPLE = 2;
-            const perFrame = CHIP_RATE / 60;
-            const length = Math.floor(frames * perFrame);
-            const channels = Array.from({ length: 3 }, () => new Float32Array(length));
-            voices.forEach((voice, v) => {
-                const out = channels[v];
-                let phase = 0;
-                for (let f = 0; f < frames; f++) {
-                    const settings = voice(f);
-                    if (!settings) continue;
-                    const [hz, volume, name] = settings;
-                    const wave = ARCADE_WAVES[name];
-                    const level = (Math.max(0, Math.round(volume)) / 15) * 0.22 / OVERSAMPLE;
-                    const step = hz / (CHIP_RATE * OVERSAMPLE);
-                    const end = Math.min(out.length, Math.floor((f + 1) * perFrame));
-                    for (let i = Math.floor(f * perFrame); i < end; i++) {
-                        for (let k = 0; k < OVERSAMPLE; k++) {
-                            phase = (phase + step) % 1;
-                            out[i] += wave[Math.floor(phase * 32)] * level;
-                        }
-                    }
-                }
-            });
-            return channels;
-        }
-
-        const FANFARE = {
-            lead: 'G4:2 C5:2 E5:2 C5:2 G5:4 E5:2 -:2 A4:2 D5:2 F5:2 D5:2 A5:4 F5:2 -:2 '
-                + 'G5:2 F5:2 E5:2 D5:2 E5:2 C5:2 A4:2 B4:2 C5:2 G5:2 C6:6 -:6',
-            bass: 'C3:4 G2:4 C3:4 G2:4 D3:4 A2:4 D3:4 A2:4 G2:4 B2:4 C3:4 G2:4 C3:2 G2:2 C3:6 -:6',
-        };
-        function fanfare() {
-            const lead = readNotes(FANFARE.lead, 5);
-            const bass = readNotes(FANFARE.bass, 5);
-            return {
-                frames: lead.length,
-                voices: [
-                    (f) => lead[f] && [lead[f][0], 13 - lead[f][1] * 0.4, 'reedy'],
-                    (f) => bass[f] && [bass[f][0], 14 - bass[f][1] * 0.5, 'hollow'],
-                ],
-            };
-        }
-
-        // Up then down, 20 frames a pair, with gaps where the maze has no dots left
-        function chomps(frames) {
-            const eating = Array.from({ length: Math.ceil(frames / 20) }, () => Math.random() < 0.8);
-            return (f) => {
-                const age = f % 10;
-                if (!eating[Math.floor(f / 20)] || age > 6) return 0;
-                return [f % 20 < 10 ? 220 + age * 80 : 700 - age * 80, 12, 'hollow'];
-            };
-        }
-
-        // The siren climbs a little with each round
-        function chase(round) {
-            const frames = 60 * (5 + Math.floor(Math.random() * 4));
-            const period = 34 - round * 4;
-            const siren = (f) => {
-                const sweep = 1 - Math.abs((f % period) / period * 2 - 1);
-                return [(360 + sweep * 380) * 1.12 ** round, 6, 'round'];
-            };
-            return { frames, voices: [siren, chomps(frames)] };
-        }
-
-        // The tables turn: a low throb, with a rising whoop for each ghost caught
-        function powerUp() {
-            const frames = 60 * 5;
-            const catches = [50, 120, 190, 250].filter(() => Math.random() < 0.6);
-            const whoop = (f) => {
-                const start = catches.find((c) => f >= c && f < c + 32);
-                return start === undefined ? 0 : [260 * 1.055 ** (f - start), 13, 'reedy'];
-            };
-            return { frames, voices: [(f) => [130 + (f % 8) * 22, 8, 'reedy'], chomps(frames), whoop] };
-        }
-
-        function caught() {
-            const fall = (f) => {
-                if (f < 20) return 0;
-                if (f < 110) return [900 * 0.982 ** (f - 20) * (1 + 0.25 * Math.sin(f * 0.55)), 13, 'round'];
-                return f < 134 && f % 12 < 8 ? [180 + (f % 12) * 60, 12, 'round'] : 0;
-            };
-            return { frames: 190, voices: [fall] };
-        }
-
-        function* arcadeGame() {
-            while (true) {
-                yield fanfare();
-                const rounds = 1 + Math.floor(Math.random() * 3);
-                for (let round = 0; round < rounds; round++) {
-                    yield chase(round);
-                    yield powerUp();
-                }
-                yield chase(rounds);
-                yield caught();
+      function renderArcade({ frames, voices }) {
+        const OVERSAMPLE = 2;
+        const perFrame = CHIP_RATE / 60;
+        const length = Math.floor(frames * perFrame);
+        const channels = Array.from(
+          { length: 3 },
+          () => new Float32Array(length),
+        );
+        voices.forEach((voice, v) => {
+          const out = channels[v];
+          let phase = 0;
+          for (let f = 0; f < frames; f++) {
+            const settings = voice(f);
+            if (!settings) continue;
+            const [hz, volume, name] = settings;
+            const wave = ARCADE_WAVES[name];
+            const level =
+              ((Math.max(0, Math.round(volume)) / 15) * 0.22) / OVERSAMPLE;
+            const step = hz / (CHIP_RATE * OVERSAMPLE);
+            const end = Math.min(out.length, Math.floor((f + 1) * perFrame));
+            for (let i = Math.floor(f * perFrame); i < end; i++) {
+              for (let k = 0; k < OVERSAMPLE; k++) {
+                phase = (phase + step) % 1;
+                out[i] += wave[Math.floor(phase * 32)] * level;
+              }
             }
+          }
+        });
+        return channels;
+      }
+
+      const FANFARE = {
+        lead:
+          "G4:2 C5:2 E5:2 C5:2 G5:4 E5:2 -:2 A4:2 D5:2 F5:2 D5:2 A5:4 F5:2 -:2 " +
+          "G5:2 F5:2 E5:2 D5:2 E5:2 C5:2 A4:2 B4:2 C5:2 G5:2 C6:6 -:6",
+        bass: "C3:4 G2:4 C3:4 G2:4 D3:4 A2:4 D3:4 A2:4 G2:4 B2:4 C3:4 G2:4 C3:2 G2:2 C3:6 -:6",
+      };
+      function fanfare() {
+        const lead = readNotes(FANFARE.lead, 5);
+        const bass = readNotes(FANFARE.bass, 5);
+        return {
+          frames: lead.length,
+          voices: [
+            (f) => lead[f] && [lead[f][0], 13 - lead[f][1] * 0.4, "reedy"],
+            (f) => bass[f] && [bass[f][0], 14 - bass[f][1] * 0.5, "hollow"],
+          ],
+        };
+      }
+
+      // Up then down, 20 frames a pair, with gaps where the maze has no dots left
+      function chomps(frames) {
+        const eating = Array.from(
+          { length: Math.ceil(frames / 20) },
+          () => Math.random() < 0.8,
+        );
+        return (f) => {
+          const age = f % 10;
+          if (!eating[Math.floor(f / 20)] || age > 6) return 0;
+          return [f % 20 < 10 ? 220 + age * 80 : 700 - age * 80, 12, "hollow"];
+        };
+      }
+
+      // The siren climbs a little with each round
+      function chase(round) {
+        const frames = 60 * (5 + Math.floor(Math.random() * 4));
+        const period = 34 - round * 4;
+        const siren = (f) => {
+          const sweep = 1 - Math.abs(((f % period) / period) * 2 - 1);
+          return [(360 + sweep * 380) * 1.12 ** round, 6, "round"];
+        };
+        return { frames, voices: [siren, chomps(frames)] };
+      }
+
+      // The tables turn: a low throb, with a rising whoop for each ghost caught
+      function powerUp() {
+        const frames = 60 * 5;
+        const catches = [50, 120, 190, 250].filter(() => Math.random() < 0.6);
+        const whoop = (f) => {
+          const start = catches.find((c) => f >= c && f < c + 32);
+          return start === undefined
+            ? 0
+            : [260 * 1.055 ** (f - start), 13, "reedy"];
+        };
+        return {
+          frames,
+          voices: [
+            (f) => [130 + (f % 8) * 22, 8, "reedy"],
+            chomps(frames),
+            whoop,
+          ],
+        };
+      }
+
+      function caught() {
+        const fall = (f) => {
+          if (f < 20) return 0;
+          if (f < 110)
+            return [
+              900 * 0.982 ** (f - 20) * (1 + 0.25 * Math.sin(f * 0.55)),
+              13,
+              "round",
+            ];
+          return f < 134 && f % 12 < 8 ? [180 + (f % 12) * 60, 12, "round"] : 0;
+        };
+        return { frames: 190, voices: [fall] };
+      }
+
+      function* arcadeGame() {
+        while (true) {
+          yield fanfare();
+          const rounds = 1 + Math.floor(Math.random() * 3);
+          for (let round = 0; round < rounds; round++) {
+            yield chase(round);
+            yield powerUp();
+          }
+          yield chase(rounds);
+          yield caught();
         }
+      }
 
-        /** A node that takes one channel per voice and sends each to its own output. */
-        function splitVoices(ctx, outs) {
-            const splitter = new ChannelSplitterNode(ctx, { numberOfOutputs: outs.length });
-            outs.forEach((out, i) => splitter.connect(out, i));
-            return splitter;
-        }
+      /** A node that takes one channel per voice and sends each to its own output. */
+      function splitVoices(ctx, outs) {
+        const splitter = new ChannelSplitterNode(ctx, {
+          numberOfOutputs: outs.length,
+        });
+        outs.forEach((out, i) => splitter.connect(out, i));
+        return splitter;
+      }
 
-        function playArcade(ctx, outs) {
-            const game = arcadeGame();
-            const sources = sourceList();
-            const voices = splitVoices(ctx, outs);
-            const stopQueue = keepAhead(ctx, (at) => {
-                const channels = renderArcade(game.next().value);
-                const buffer = new AudioBuffer({
-                    length: channels[0].length, numberOfChannels: channels.length, sampleRate: CHIP_RATE,
-                });
-                channels.forEach((samples, c) => buffer.copyToChannel(samples, c));
-                const source = new AudioBufferSourceNode(ctx, { buffer });
-                source.connect(voices);
-                sources.start(source, at);
-                return at + buffer.duration;
-            });
-            return (when) => {
-                stopQueue();
-                sources.stop(when);
-            };
-        }
+      function playArcade(ctx, outs) {
+        const game = arcadeGame();
+        const sources = sourceList();
+        const voices = splitVoices(ctx, outs);
+        const stopQueue = keepAhead(ctx, (at) => {
+          const channels = renderArcade(game.next().value);
+          const buffer = new AudioBuffer({
+            length: channels[0].length,
+            numberOfChannels: channels.length,
+            sampleRate: CHIP_RATE,
+          });
+          channels.forEach((samples, c) => buffer.copyToChannel(samples, c));
+          const source = new AudioBufferSourceNode(ctx, { buffer });
+          source.connect(voices);
+          sources.start(source, at);
+          return at + buffer.duration;
+        });
+        return (when) => {
+          stopQueue();
+          sources.stop(when);
+        };
+      }
 
-        // ---------- NES: a score rendered once through a software sound chip ----------
+      // ---------- NES: a score rendered once through a software sound chip ----------
 
-        /* Modelled on the NES's: two pulse channels with four duty cycles, a 32-step triangle, a 15-bit
+      /* Modelled on the NES's: two pulse channels with four duty cycles, a 32-step triangle, a 15-bit
            shift-register noise channel, 4-bit volumes, pitches rounded to the chip's timer, and
            everything updated 60 times a second. Shares its design with squash-court.html.
            A song gives a length in frames and, per channel, frame => settings (or 0 for silence):
              a, b: [hz, volume 0-15, duty 0-3]   t: hz   n: [period 0-15, volume 0-15]
            Returns one channel each for a, b, t and n, which sum to the chip's output. */
-        function renderChip({ frames, a, b, t, n }) {
-            const CPU = 1789773;
-            const OVERSAMPLE = 4;
-            const DUTY = [0.125, 0.25, 0.5, 0.75];
-            const NOISE_PERIODS = [4, 8, 16, 32, 64, 96, 128, 160, 202, 254, 380, 508, 762, 1016, 2034, 4068];
-            const perFrame = CHIP_RATE / 60;
-            const dt = 1 / (CHIP_RATE * OVERSAMPLE);
-            const length = Math.floor(frames * perFrame);
-            const channels = Array.from({ length: 4 }, () => new Float32Array(length));
-
-            const pulse = (settings) => {
-                if (!settings || settings[1] < 0.5) return null;
-                const [hz, volume, duty] = settings;
-                const timer = Math.max(8, Math.min(2047, Math.round(CPU / 16 / hz - 1)));
-                return { step: (CPU / 16 / (timer + 1)) * dt, volume: Math.min(15, Math.round(volume)), duty: DUTY[duty] };
-            };
-
-            let frame = -1, pulseA, pulseB, triangleStep, noise;
-            let phaseA = 0, phaseB = 0, phaseT = 0, phaseN = 0, register = 1;
-            const highpass = [0, 0, 0, 0], last = [0, 0, 0, 0];
-            for (let i = 0; i < length; i++) {
-                const f = Math.floor(i / perFrame);
-                if (f !== frame) {
-                    frame = f;
-                    pulseA = pulse(a(f));
-                    pulseB = pulse(b(f));
-                    const hz = t(f);
-                    triangleStep = hz ? (CPU / 32 / (Math.round(CPU / 32 / hz - 1) + 1)) * dt : 0;
-                    const hit = n(f);
-                    noise = hit && hit[1] >= 0.5
-                        ? { step: (CPU / NOISE_PERIODS[hit[0]]) * dt, volume: Math.round(hit[1]) }
-                        : null;
-                }
-                const sums = [0, 0, 0, 0];
-                for (let k = 0; k < OVERSAMPLE; k++) {
-                    let levelA = 0, levelB = 0, hiss = 0;
-                    if (pulseA) {
-                        phaseA = (phaseA + pulseA.step) % 1;
-                        if (phaseA < pulseA.duty) levelA = pulseA.volume;
-                    }
-                    if (pulseB) {
-                        phaseB = (phaseB + pulseB.step) % 1;
-                        if (phaseB < pulseB.duty) levelB = pulseB.volume;
-                    }
-                    // When silent the triangle holds its step, as on the chip
-                    phaseT = (phaseT + triangleStep) % 1;
-                    const step = Math.floor(phaseT * 32);
-                    const triangle = step < 16 ? 15 - step : step - 16;
-                    if (noise) {
-                        phaseN += noise.step;
-                        while (phaseN >= 1) {
-                            phaseN--;
-                            const bit = (register ^ (register >> 1)) & 1;
-                            register = (register >> 1) | (bit << 14);
-                        }
-                        if (!(register & 1)) hiss = noise.volume;
-                    }
-                    // The chip's own mixer, which squashes loud passages. Each channel gets
-                    // the share of the mixed level that its input made up.
-                    const pulses = levelA + levelB;
-                    if (pulses) {
-                        const mixed = 95.88 / (8128 / pulses + 100) / pulses;
-                        sums[0] += levelA * mixed;
-                        sums[1] += levelB * mixed;
-                    }
-                    const rest = triangle / 8227 + hiss / 12241;
-                    if (rest) {
-                        const mixed = 159.79 / (1 / rest + 100) / rest;
-                        sums[2] += (triangle / 8227) * mixed;
-                        sums[3] += (hiss / 12241) * mixed;
-                    }
-                }
-                channels.forEach((out, c) => {
-                    const sample = sums[c] / OVERSAMPLE;
-                    if (!i) last[c] = sample;
-                    highpass[c] = 0.992 * (highpass[c] + sample - last[c]);
-                    last[c] = sample;
-                    // Ends at zero so that the loop doesn't click
-                    out[i] = highpass[c] * Math.min(1, (length - i) / 200);
-                });
-            }
-            return channels;
-        }
-
-        const FRAMES_PER_STEP = 7; // a step is a sixteenth note, so about 129 beats a minute
-        const STEPS_PER_BAR = 16;
-        // One line per bar: bass note, chord, then the melody as note:steps, with - for a rest
-        const NES_SCORE = [
-            ['A2', 'A3 C4 E4', 'A4:2 C5:2 E5:4 D5:2 C5:2 E5:4'],
-            ['F2', 'A3 C4 F4', 'F5:3 E5:3 C5:2 A4:6 -:2'],
-            ['C3', 'G3 C4 E4', 'G4:2 C5:2 E5:4 G5:2 E5:2 C5:4'],
-            ['G2', 'G3 B3 D4', 'D5:3 E5:3 D5:2 B4:6 -:2'],
-            ['A2', 'A3 C4 E4', 'A4:2 C5:2 E5:4 A5:2 G5:2 E5:4'],
-            ['F2', 'A3 C4 F4', 'F5:3 G5:3 A5:2 C6:6 -:2'],
-            ['G2', 'G3 B3 D4', 'B5:2 G5:2 D5:4 B4:2 D5:2 G5:4'],
-            ['E2', 'G#3 B3 E4', 'E5:3 D5:3 B4:2 G#4:6 -:2'],
+      function renderChip({ frames, a, b, t, n }) {
+        const CPU = 1789773;
+        const OVERSAMPLE = 4;
+        const DUTY = [0.125, 0.25, 0.5, 0.75];
+        const NOISE_PERIODS = [
+          4, 8, 16, 32, 64, 96, 128, 160, 202, 254, 380, 508, 762, 1016, 2034,
+          4068,
         ];
+        const perFrame = CHIP_RATE / 60;
+        const dt = 1 / (CHIP_RATE * OVERSAMPLE);
+        const length = Math.floor(frames * perFrame);
+        const channels = Array.from(
+          { length: 4 },
+          () => new Float32Array(length),
+        );
 
-        function nesSong(score) {
-            const bars = score.map(([root, chord]) => ({
-                root: noteMidi(root),
-                chord: chord.split(' ').map((name) => midiHz(noteMidi(name))),
-            }));
-            const melody = score.flatMap(([, , line]) => readNotes(line, FRAMES_PER_STEP));
-            const at = (f) => {
-                const step = Math.floor(f / FRAMES_PER_STEP);
-                return { bar: bars[Math.floor(step / STEPS_PER_BAR)], step: step % STEPS_PER_BAR, age: f % FRAMES_PER_STEP };
-            };
-            return {
-                frames: bars.length * STEPS_PER_BAR * FRAMES_PER_STEP,
-                a: (f) => {
-                    if (!melody[f]) return 0;
-                    const [hz, age, length] = melody[f];
-                    const vibrato = age > 12 ? 1 + 0.007 * Math.sin(age * 0.9) : 1;
-                    return [hz * vibrato, Math.max(3, 12 - age * (length > 14 ? 0.2 : 0.45)), 2];
-                },
-                // One channel fakes a whole chord by racing through its notes
-                b: (f) => {
-                    const { bar, step, age } = at(f);
-                    return [bar.chord[Math.floor(f / 2) % 3], 6 - ((step % 4) * FRAMES_PER_STEP + age) * 0.15, 1];
-                },
-                t: (f) => {
-                    const { bar, step, age } = at(f);
-                    const cut = step % 2 === 1 && age > 3;
-                    return cut ? 0 : midiHz(bar.root + (step % 8 >= 6 ? 12 : 0));
-                },
-                n: (f) => {
-                    const { step, age } = at(f);
-                    if (step % 8 === 0) return [13, 13 - age * 3];
-                    if (step % 8 === 4) return [7, 12 - age * 1.6];
-                    return step % 2 === 0 ? [3, 5 - age * 2] : 0;
-                },
-            };
-        }
-
-        let nesChannels;
-        function playNes(ctx, outs) {
-            nesChannels ??= renderChip(nesSong(NES_SCORE));
-            const buffer = new AudioBuffer({
-                length: nesChannels[0].length, numberOfChannels: nesChannels.length, sampleRate: CHIP_RATE,
-            });
-            nesChannels.forEach((samples, c) => buffer.copyToChannel(samples, c));
-            const source = new AudioBufferSourceNode(ctx, { buffer, loop: true });
-            source.connect(new GainNode(ctx, { gain: 1.6 })).connect(splitVoices(ctx, outs));
-            source.start();
-            return (when) => source.stop(when);
-        }
-
-        // ---------- Voice: a song, sung by a buzz and five filters ----------
-
-        // The voice is the one in vowel-synthesis.html, which explains it in more depth.
-
-        // Average F1, F2, F3 in Hz for adult male American speakers: Peterson & Barney, 1952
-        const VOWELS = {
-            ee: [270, 2290, 3010],
-            ih: [390, 1990, 2550],
-            eh: [530, 1840, 2480],
-            ae: [660, 1720, 2410],
-            ah: [730, 1090, 2440],
-            aw: [570, 840, 2410],
-            uu: [440, 1020, 2240],
-            oo: [300, 870, 2240],
-            uh: [640, 1190, 2390],
-            er: [490, 1350, 1690],
+        const pulse = (settings) => {
+          if (!settings || settings[1] < 0.5) return null;
+          const [hz, volume, duty] = settings;
+          const timer = Math.max(
+            8,
+            Math.min(2047, Math.round(CPU / 16 / hz - 1)),
+          );
+          return {
+            step: (CPU / 16 / (timer + 1)) * dt,
+            volume: Math.min(15, Math.round(volume)),
+            duty: DUTY[duty],
+          };
         };
 
-        // Each consonant is a list of moments: [seconds, resonances (null = the vowel's own),
-        // voice, breath through the mouth, hiss, hiss Hz]
-        const CONSONANTS = {
-            d: [[0.05, [250, 1700, 2600], 0.08, 0, 0, 4000], [0.015, [300, 1700, 2600], 0.2, 0, 0.35, 4000]],
-            g: [[0.05, [250, 1900, 2200], 0.08, 0, 0, 2000], [0.02, [300, 1900, 2200], 0.2, 0, 0.35, 2000]],
-            b: [[0.05, [220, 900, 2200], 0.08, 0, 0, 900], [0.01, [280, 900, 2200], 0.2, 0, 0.2, 900]],
-            t: [[0.06, [350, 1700, 2600], 0, 0, 0, 4500], [0.03, [350, 1700, 2600], 0, 0.1, 0.5, 4500]],
-            k: [[0.06, [350, 1800, 2300], 0, 0, 0, 1900], [0.04, [350, 1800, 2300], 0, 0.2, 0.5, 1900]],
-            p: [[0.06, [350, 900, 2200], 0, 0, 0, 900], [0.03, [350, 900, 2200], 0, 0.2, 0.3, 900]],
-            s: [[0.12, [350, 1700, 2600], 0, 0, 0.45, 6000]],
-            z: [[0.09, [300, 1700, 2600], 0.3, 0, 0.25, 6000]],
-            sh: [[0.12, [350, 1800, 2500], 0, 0, 0.5, 2900]],
-            j: [[0.04, [250, 1800, 2500], 0.08, 0, 0, 2900], [0.05, [300, 1800, 2500], 0.2, 0, 0.4, 2900]],
-            f: [[0.1, [350, 1000, 2200], 0, 0, 0.14, 5000]],
-            v: [[0.07, [280, 1000, 2200], 0.35, 0, 0.06, 5000]],
-            th: [[0.05, [280, 1300, 2500], 0.35, 0, 0.04, 5000]],
-            h: [[0.08, null, 0, 0.5, 0, 2000]],
-            m: [[0.08, [250, 1000, 2200], 0.4, 0, 0, 2000]],
-            n: [[0.08, [250, 1600, 2600], 0.4, 0, 0, 2000]],
-            l: [[0.07, [350, 1050, 2800], 0.6, 0, 0, 2000]],
-            r: [[0.08, [350, 1100, 1500], 0.6, 0, 0, 2000]],
-            w: [[0.07, [300, 650, 2200], 0.55, 0, 0, 2000]],
-            y: [[0.07, [270, 2250, 3000], 0.6, 0, 0, 2000]],
-        };
-
-        // The chorus of "Take Me Out to the Ball Game" (Jack Norworth and Albert Von Tilzer, 1908),
-        // in 3/4: each line is four bars, 12 beats.
-        // Each syllable: text, semitones from the key note, beats, consonants, vowels, consonants,
-        // and optionally silent beats at the end.
-        const BALL_GAME = [
-            [
-                ['Take', 0, 2, 't', 'eh ee', 'k'], ['me', 12, 1, 'm', 'ee', ''],
-                ['out', 9, 1, '', 'ah uu', 't'], ['to', 7, 1, 't', 'oo', ''], ['the', 4, 1, 'th', 'uh', ''],
-                ['ball', 7, 3, 'b', 'aw', 'l'], ['game,', 2, 3, 'g', 'eh ee', 'm', 0.5],
-            ],
-            [
-                ['take', 0, 2, 't', 'eh ee', 'k'], ['me', 12, 1, 'm', 'ee', ''],
-                ['out', 9, 1, '', 'ah uu', 't'], ['with', 7, 1, 'w', 'ih', 'th'], ['the', 4, 1, 'th', 'uh', ''],
-                ['crowd.', 7, 6, 'k r', 'ah uu', 'd', 1.5],
-            ],
-            [
-                ['Buy', 9, 1, 'b', 'ah ih', ''], ['me', 8, 1, 'm', 'ee', ''], ['some', 9, 1, 's', 'uh', 'm'],
-                ['pea-', 4, 1, 'p', 'ee', ''], ['nuts', 5, 1, 'n', 'uh', 't s'], ['and', 7, 1, '', 'ae', 'n d'],
-                ['Crack-', 9, 2, 'k r', 'ae', 'k'], ['er', 5, 1, '', 'er', ''], ['Jack.', 2, 3, 'j', 'ae', 'k', 0.7],
-            ],
-            [
-                ['I', 9, 2, '', 'ah ih', ''], ["don't", 9, 1, 'd', 'aw uu', 'n t'],
-                ['care', 9, 1, 'k', 'eh er', ''], ['if', 11, 1, '', 'ih', 'f'], ['I', 12, 1, '', 'ah ih', ''],
-                ['nev-', 14, 1, 'n', 'eh', 'v'], ['er', 11, 1, '', 'er', ''], ['get', 9, 1, 'g', 'eh', 't'],
-                ['back.', 7, 1, 'b', 'ae', 'k'], ['Let', 4, 1, 'l', 'eh', 't'], ['me', 2, 1, 'm', 'ee', ''],
-            ],
-            [
-                ['root,', 0, 2, 'r', 'oo', 't'], ['root,', 12, 1, 'r', 'oo', 't'],
-                ['root', 9, 1, 'r', 'oo', 't'], ['for', 7, 1, 'f', 'aw', 'r'], ['the', 4, 1, 'th', 'uh', ''],
-                ['home', 7, 3, 'h', 'aw uu', 'm'], ['team,', 2, 2, 't', 'ee', 'm', 0.4],
-                ['if', 2, 1, '', 'ih', 'f'],
-            ],
-            [
-                ['they', 0, 2, 'th', 'eh ee', ''], ["don't", 2, 1, 'd', 'aw uu', 'n t'],
-                ['win', 4, 1, 'w', 'ih', 'n'], ["it's", 5, 1, '', 'ih', 't s'], ['a', 7, 1, '', 'uh', ''],
-                ['shame.', 9, 4, 'sh', 'eh ee', 'm', 1],
-                ['For', 9, 1, 'f', 'aw', 'r'], ["it's", 11, 1, '', 'ih', 't s'],
-            ],
-            [
-                ['one,', 12, 3, 'w', 'uh', 'n', 0.4], ['two,', 12, 3, 't', 'oo', '', 0.4],
-                ['three', 12, 1, 'th r', 'ee', ''], ['strikes,', 11, 1, 's t r', 'ah ih', 'k s'],
-                ["you're", 9, 1, 'y', 'aw', 'r'],
-                ['out', 7, 1, '', 'ah uu', 't'], ['at', 6, 1, '', 'ae', 't'], ['the', 7, 1, 'th', 'uh', ''],
-            ],
-            [
-                ['old', 9, 3, '', 'aw uu', 'l d'], ['ball', 11, 3, 'b', 'aw', 'l'],
-                ['game.', 12, 6, 'g', 'eh ee', 'm', 2],
-            ],
-        ];
-        const SONG_BEAT = 60 / 150;
-        const VOICE_KEY_HZ = 110; // A2
-        const BANDWIDTHS = [70, 100, 160, 250, 300];
-        const FIXED_FORMANTS = [3500, 4500];
-
-        // A lowpass filter with a resonant peak passes low frequencies unchanged, so five in a row
-        // give each vowel its natural balance. Web Audio takes this filter's Q in decibels.
-        const peakDb = (hz, i) => 20 * Math.log10(hz / BANDWIDTHS[i]);
-
-        /** Turn the song into moments the voice moves between, plus when each syllable starts. */
-        function composeSong(song) {
-            const keys = [];
-            const notes = [];
-            const add = (t, formants, voice, breath = 0, hiss = 0, hissHz = 4000) => {
-                // Short syllables can crowd their own consonants; time still only moves forward
-                const last = keys.length ? keys[keys.length - 1].t + 0.004 : 0;
-                keys.push({ t: Math.max(t, last), formants, voice, breath, hiss, hissHz });
-            };
-            const split = (text) => text.split(' ').filter(Boolean);
-            const moments = (names, vowel) => split(names).flatMap((name) =>
-                CONSONANTS[name].map(([secs, f, ...levels]) => ({ secs, f: f ?? vowel, levels })));
-            const length = (list) => list.reduce((sum, m) => sum + m.secs, 0);
-            const sayConsonants = (list, start) => {
-                for (const { secs, f, levels } of list) {
-                    const edge = Math.min(0.015, secs / 3);
-                    add(start + edge, f, ...levels);
-                    add(start + secs - edge, f, ...levels);
-                    start += secs;
-                }
-            };
-
-            let t = 0.3;
-            const syllables = song.flat().map(([, semitone, beats, before, vowels, after, rest = 0]) => {
-                const path = split(vowels).map((name) => VOWELS[name]);
-                const syllable = {
-                    semitone, beats, path, rest, start: t,
-                    before: moments(before, path[0]), after: moments(after, path[path.length - 1]),
-                };
-                t += beats * SONG_BEAT;
-                return syllable;
-            });
-
-            // Between two syllables, consonants may fill at most 40% of the note, or fast words lose their vowels
-            syllables.forEach((s, i) => {
-                const cluster = [...s.after, ...(syllables[i + 1]?.before ?? [])];
-                const squeeze = Math.min(1, (s.beats - s.rest) * SONG_BEAT * 0.4 / length(cluster));
-                cluster.forEach((moment) => { moment.secs *= squeeze; });
-            });
-
-            add(0, syllables[0].path[0], 0);
-            syllables.forEach((s, i) => {
-                // Vowels land on the beat, so a syllable's first consonants borrow time from the one before
-                const next = syllables[i + 1];
-                const end = s.start + (s.beats - s.rest) * SONG_BEAT - (next && !s.rest ? length(next.before) : 0);
-                const vowelEnd = end - length(s.after);
-                const [from, to] = [s.path[0], s.path[s.path.length - 1]];
-
-                // After a pause, stay silent until this syllable begins
-                if (!i || syllables[i - 1].rest) {
-                    add(s.start - length(s.before) - 0.02, s.before[0]?.f ?? from, 0);
-                }
-                sayConsonants(s.before, s.start - length(s.before));
-                add(s.start + 0.04, from, 1);
-                const glide = Math.min(0.2, (vowelEnd - s.start) * 0.45);
-                if (from !== to) add(vowelEnd - glide, from, 1);
-                add(vowelEnd - 0.03, to, 0.9);
-                sayConsonants(s.after, vowelEnd);
-                if (s.rest || !next) add(end + 0.06, to, 0);
-
-                notes.push({ t: s.start - length(s.before), start: s.start, semitone: s.semitone, long: s.beats > 1 });
-            });
-            return { keys, notes, duration: t };
-        }
-
-        function playVoice(ctx, [out]) {
-            const gain = (value, to) => {
-                const node = new GainNode(ctx, { gain: value });
-                node.connect(to);
-                return node;
-            };
-            const formants = [...VOWELS.uh, ...FIXED_FORMANTS].map((hz, i) =>
-                new BiquadFilterNode(ctx, { type: 'lowpass', frequency: hz, Q: peakDb(hz, i) }));
-            formants.reduce((a, b) => a.connect(b)).connect(out);
-
-            const cords = new OscillatorNode(ctx, { type: 'sawtooth', frequency: VOICE_KEY_HZ });
-            const voice = gain(0, formants[0]);
-            cords.connect(voice);
-            const noise = new AudioBufferSourceNode(ctx, { buffer: noiseBuffer(ctx), loop: true });
-            const breath = gain(0, formants[0]);
-            const hiss = gain(0, out);
-            const hissFilter = new BiquadFilterNode(ctx, { type: 'bandpass', frequency: 4000, Q: 1.5 });
-            noise.connect(breath);
-            noise.connect(hissFilter).connect(hiss);
-            const vibrato = new OscillatorNode(ctx, { frequency: 5.5 });
-            const vibratoDepth = gain(0, cords.detune);
-            vibrato.connect(vibratoDepth);
-            const sources = [cords, noise, vibrato];
-            sources.forEach((source) => source.start());
-
-            const { keys, notes, duration } = composeSong(BALL_GAME);
-            const stopQueue = keepAhead(ctx, (at) => {
-                for (const key of keys) {
-                    const t = at + key.t;
-                    key.formants.forEach((hz, i) => {
-                        formants[i].frequency.linearRampToValueAtTime(hz, t);
-                        formants[i].Q.linearRampToValueAtTime(peakDb(hz, i), t);
-                    });
-                    voice.gain.linearRampToValueAtTime(key.voice * 0.16, t);
-                    breath.gain.linearRampToValueAtTime(key.breath * 0.16, t);
-                    hiss.gain.linearRampToValueAtTime(key.hiss * 0.5, t);
-                    hissFilter.frequency.linearRampToValueAtTime(key.hissHz, t);
-                }
-                for (const note of notes) {
-                    cords.frequency.setTargetAtTime(VOICE_KEY_HZ * 2 ** (note.semitone / 12), at + note.t, 0.02);
-                    vibratoDepth.gain.setTargetAtTime(0, at + note.t, 0.03);
-                    if (note.long) vibratoDepth.gain.setTargetAtTime(18, at + note.start + 0.35, 0.2);
-                }
-                return at + duration;
-            });
-            return (when) => {
-                stopQueue();
-                sources.forEach((source) => source.stop(when));
-            };
-        }
-
-        // ---------- The instruments ----------
-
-        // play(ctx, outs) starts the sound, one output per voice, and returns a function that stops it at a given time
-        const INSTRUMENTS = {
-            techno: {
-                name: 'Techno',
-                about: 'Drums, acid bass, and stabs, improvised bar by bar',
-                voices: ['Kick', 'Bass', 'Hats & claps', 'Stabs'],
-                play: playTechno,
-            },
-            arcade: {
-                name: 'Arcade (1980)',
-                about: 'Sirens, chomps, and fanfares from a maze game that plays itself',
-                voices: ['Voice 1', 'Voice 2', 'Voice 3'],
-                play: playArcade,
-            },
-            nes: {
-                name: 'NES (1983)',
-                about: 'Two pulse waves, a triangle, and noise, playing a written score',
-                voices: ['Pulse 1 · melody', 'Pulse 2 · chords', 'Triangle · bass', 'Noise · drums'],
-                play: playNes,
-            },
-            voice: {
-                name: 'Voice',
-                about: 'A buzz and five filters sing “Take Me Out to the Ball Game”',
-                voices: ['Voice'],
-                play: playVoice,
-            },
-        };
-
-        // ---------- Playback ----------
-
-        const $ = (id) => document.getElementById(id);
-        const FADE_SECONDS = 0.015;
-        let ctx, mix;
-        let playing = null;
-
-        function openAudio() {
-            if (!ctx) {
-                // Lets iPhones play this with the ring switch on silent
-                if (navigator.audioSession) navigator.audioSession.type = 'playback';
-                ctx = new AudioContext();
-                mix = new DynamicsCompressorNode(ctx, { threshold: -12, ratio: 6 });
-                // Half gain keeps the mix comfortable at full device volume
-                mix.connect(new GainNode(ctx, { gain: 0.5 })).connect(ctx.destination);
+        let frame = -1,
+          pulseA,
+          pulseB,
+          triangleStep,
+          noise;
+        let phaseA = 0,
+          phaseB = 0,
+          phaseT = 0,
+          phaseN = 0,
+          register = 1;
+        const highpass = [0, 0, 0, 0],
+          last = [0, 0, 0, 0];
+        for (let i = 0; i < length; i++) {
+          const f = Math.floor(i / perFrame);
+          if (f !== frame) {
+            frame = f;
+            pulseA = pulse(a(f));
+            pulseB = pulse(b(f));
+            const hz = t(f);
+            triangleStep = hz
+              ? (CPU / 32 / (Math.round(CPU / 32 / hz - 1) + 1)) * dt
+              : 0;
+            const hit = n(f);
+            noise =
+              hit && hit[1] >= 0.5
+                ? {
+                    step: (CPU / NOISE_PERIODS[hit[0]]) * dt,
+                    volume: Math.round(hit[1]),
+                  }
+                : null;
+          }
+          const sums = [0, 0, 0, 0];
+          for (let k = 0; k < OVERSAMPLE; k++) {
+            let levelA = 0,
+              levelB = 0,
+              hiss = 0;
+            if (pulseA) {
+              phaseA = (phaseA + pulseA.step) % 1;
+              if (phaseA < pulseA.duty) levelA = pulseA.volume;
             }
-            void ctx.resume();
-        }
-
-        function stop() {
-            if (!playing) return;
-            const { bus, stopSound } = playing;
-            playing = null;
-            bus.gain.setTargetAtTime(0, ctx.currentTime, FADE_SECONDS);
-            stopSound(ctx.currentTime + FADE_SECONDS * 8);
-            setTimeout(() => bus.disconnect(), 500);
-        }
-
-        function start() {
-            stop();
-            openAudio();
-            const bus = new GainNode(ctx);
-            bus.connect(mix);
-            // Each voice plays through its own analyser, which feeds its scope
-            const samples = ctx.sampleRate * (SCOPE_SECONDS + SEARCH_SECONDS);
-            const { voices, play } = INSTRUMENTS[instrument];
-            const analysers = voices.map(() => new AnalyserNode(ctx, { fftSize: 2 ** Math.ceil(Math.log2(samples)) }));
-            analysers.forEach((analyser) => analyser.connect(bus));
-            playing = { bus, analysers, stopSound: play(ctx, analysers) };
-            if (!scopeFrame) scopeFrame = requestAnimationFrame(drawScope);
-        }
-
-        // ---------- The oscilloscope ----------
-
-        const SCOPE_SECONDS = 0.025;
-        const SEARCH_SECONDS = 0.0125; // just over one cycle of 82 Hz, the lowest note of the NES bass
-        // Each scope scales to its loudest recent peak, so that quiet voices like the hats still show;
-        // the floor keeps near-silence flat instead of magnifying it
-        const MIN_RANGE = 0.02;
-        const RANGE_DECAY = 0.98; // per frame
-        let scopeFrame = 0;
-        let scopes = [];
-
-        function showScopes() {
-            const { voices } = INSTRUMENTS[instrument];
-            const svg = 'http://www.w3.org/2000/svg';
-            $('scopes').classList.toggle('grid', voices.length > 1);
-            scopes = voices.map((label) => {
-                const cell = document.createElement('div');
-                cell.className = 'scope';
-                const scope = document.createElementNS(svg, 'svg');
-                Object.entries({ viewBox: '0 -1 1 2', preserveAspectRatio: 'none', role: 'img' })
-                    .forEach(([name, value]) => scope.setAttribute(name, value));
-                scope.setAttribute('aria-label', `Oscilloscope showing the waveform of ${label.toLowerCase()}`);
-                const trace = document.createElementNS(svg, 'path');
-                trace.classList.add('trace');
-                scope.append(trace);
-                cell.append(scope);
-                if (voices.length > 1) {
-                    const name = document.createElement('span');
-                    name.textContent = label;
-                    cell.append(name);
-                }
-                return { cell, trace, range: MIN_RANGE };
-            });
-            $('scopes').replaceChildren(...scopes.map(({ cell }) => cell));
-        }
-
-        function drawScope() {
-            if (!playing) {
-                scopes.forEach(({ trace }) => trace.removeAttribute('d'));
-                scopeFrame = 0;
-                return;
+            if (pulseB) {
+              phaseB = (phaseB + pulseB.step) % 1;
+              if (phaseB < pulseB.duty) levelB = pulseB.volume;
             }
-            const width = Math.round(ctx.sampleRate * SCOPE_SECONDS);
-            playing.analysers.forEach((analyser, index) => {
-                const scope = scopes[index];
-                const samples = new Float32Array(analyser.fftSize);
-                analyser.getFloatTimeDomainData(samples);
-                const latest = samples.length - width;
-                // Start each sweep at the deepest dip, so that a steady note stands still
-                let from = latest - Math.floor(ctx.sampleRate * SEARCH_SECONDS);
-                for (let i = from; i < latest; i++) {
-                    if (samples[i] < samples[from]) from = i;
-                }
-                const sweep = samples.subarray(from, from + width);
-                const peak = sweep.reduce((max, x) => Math.max(max, Math.abs(x)), 0);
-                scope.range = Math.max(peak, scope.range * RANGE_DECAY, MIN_RANGE);
-                const scale = 0.9 / scope.range;
-                const points = Array.from(sweep, (v, i) =>
-                    `${(i / (width - 1)).toFixed(4)} ${(-v * scale).toFixed(3)}`);
-                scope.trace.setAttribute('d', `M${points.join('L')}`);
-            });
-            scopeFrame = requestAnimationFrame(drawScope);
+            // When silent the triangle holds its step, as on the chip
+            phaseT = (phaseT + triangleStep) % 1;
+            const step = Math.floor(phaseT * 32);
+            const triangle = step < 16 ? 15 - step : step - 16;
+            if (noise) {
+              phaseN += noise.step;
+              while (phaseN >= 1) {
+                phaseN--;
+                const bit = (register ^ (register >> 1)) & 1;
+                register = (register >> 1) | (bit << 14);
+              }
+              if (!(register & 1)) hiss = noise.volume;
+            }
+            // The chip's own mixer, which squashes loud passages. Each channel gets
+            // the share of the mixed level that its input made up.
+            const pulses = levelA + levelB;
+            if (pulses) {
+              const mixed = 95.88 / (8128 / pulses + 100) / pulses;
+              sums[0] += levelA * mixed;
+              sums[1] += levelB * mixed;
+            }
+            const rest = triangle / 8227 + hiss / 12241;
+            if (rest) {
+              const mixed = 159.79 / (1 / rest + 100) / rest;
+              sums[2] += (triangle / 8227) * mixed;
+              sums[3] += (hiss / 12241) * mixed;
+            }
+          }
+          channels.forEach((out, c) => {
+            const sample = sums[c] / OVERSAMPLE;
+            if (!i) last[c] = sample;
+            highpass[c] = 0.992 * (highpass[c] + sample - last[c]);
+            last[c] = sample;
+            // Ends at zero so that the loop doesn't click
+            out[i] = highpass[c] * Math.min(1, (length - i) / 200);
+          });
         }
+        return channels;
+      }
 
-        // ---------- Controls ----------
+      const FRAMES_PER_STEP = 7; // a step is a sixteenth note, so about 129 beats a minute
+      const STEPS_PER_BAR = 16;
+      // One line per bar: bass note, chord, then the melody as note:steps, with - for a rest
+      const NES_SCORE = [
+        ["A2", "A3 C4 E4", "A4:2 C5:2 E5:4 D5:2 C5:2 E5:4"],
+        ["F2", "A3 C4 F4", "F5:3 E5:3 C5:2 A4:6 -:2"],
+        ["C3", "G3 C4 E4", "G4:2 C5:2 E5:4 G5:2 E5:2 C5:4"],
+        ["G2", "G3 B3 D4", "D5:3 E5:3 D5:2 B4:6 -:2"],
+        ["A2", "A3 C4 E4", "A4:2 C5:2 E5:4 A5:2 G5:2 E5:4"],
+        ["F2", "A3 C4 F4", "F5:3 G5:3 A5:2 C6:6 -:2"],
+        ["G2", "G3 B3 D4", "B5:2 G5:2 D5:4 B4:2 D5:2 G5:4"],
+        ["E2", "G#3 B3 E4", "E5:3 D5:3 B4:2 G#4:6 -:2"],
+      ];
 
-        let instrument = 'techno';
-
-        function showPlaying() {
-            $('play').textContent = playing ? 'Stop' : 'Play';
-        }
-
-        $('instruments').append(...Object.entries(INSTRUMENTS).map(([id, { name, about }]) => {
-            const label = document.createElement('label');
-            const input = document.createElement('input');
-            Object.assign(input, { type: 'radio', name: 'instrument', value: id, checked: id === instrument });
-            input.addEventListener('change', () => {
-                instrument = id;
-                document.body.dataset.instrument = id;
-                showScopes();
-                if (playing) start();
-            });
-            const title = document.createElement('span');
-            title.textContent = name;
-            const note = document.createElement('small');
-            note.textContent = about;
-            label.append(input, title, note);
-            return label;
+      function nesSong(score) {
+        const bars = score.map(([root, chord]) => ({
+          root: noteMidi(root),
+          chord: chord.split(" ").map((name) => midiHz(noteMidi(name))),
         }));
+        const melody = score.flatMap(([, , line]) =>
+          readNotes(line, FRAMES_PER_STEP),
+        );
+        const at = (f) => {
+          const step = Math.floor(f / FRAMES_PER_STEP);
+          return {
+            bar: bars[Math.floor(step / STEPS_PER_BAR)],
+            step: step % STEPS_PER_BAR,
+            age: f % FRAMES_PER_STEP,
+          };
+        };
+        return {
+          frames: bars.length * STEPS_PER_BAR * FRAMES_PER_STEP,
+          a: (f) => {
+            if (!melody[f]) return 0;
+            const [hz, age, length] = melody[f];
+            const vibrato = age > 12 ? 1 + 0.007 * Math.sin(age * 0.9) : 1;
+            return [
+              hz * vibrato,
+              Math.max(3, 12 - age * (length > 14 ? 0.2 : 0.45)),
+              2,
+            ];
+          },
+          // One channel fakes a whole chord by racing through its notes
+          b: (f) => {
+            const { bar, step, age } = at(f);
+            return [
+              bar.chord[Math.floor(f / 2) % 3],
+              6 - ((step % 4) * FRAMES_PER_STEP + age) * 0.15,
+              1,
+            ];
+          },
+          t: (f) => {
+            const { bar, step, age } = at(f);
+            const cut = step % 2 === 1 && age > 3;
+            return cut ? 0 : midiHz(bar.root + (step % 8 >= 6 ? 12 : 0));
+          },
+          n: (f) => {
+            const { step, age } = at(f);
+            if (step % 8 === 0) return [13, 13 - age * 3];
+            if (step % 8 === 4) return [7, 12 - age * 1.6];
+            return step % 2 === 0 ? [3, 5 - age * 2] : 0;
+          },
+        };
+      }
 
-        $('play').addEventListener('click', () => {
-            if (playing) stop();
-            else start();
-            showPlaying();
+      let nesChannels;
+      function playNes(ctx, outs) {
+        nesChannels ??= renderChip(nesSong(NES_SCORE));
+        const buffer = new AudioBuffer({
+          length: nesChannels[0].length,
+          numberOfChannels: nesChannels.length,
+          sampleRate: CHIP_RATE,
+        });
+        nesChannels.forEach((samples, c) => buffer.copyToChannel(samples, c));
+        const source = new AudioBufferSourceNode(ctx, { buffer, loop: true });
+        source
+          .connect(new GainNode(ctx, { gain: 1.6 }))
+          .connect(splitVoices(ctx, outs));
+        source.start();
+        return (when) => source.stop(when);
+      }
+
+      // ---------- Voice: a song, sung by a buzz and five filters ----------
+
+      // The voice is the one in vowel-synthesis.html, which explains it in more depth.
+
+      // Average F1, F2, F3 in Hz for adult male American speakers: Peterson & Barney, 1952
+      const VOWELS = {
+        ee: [270, 2290, 3010],
+        ih: [390, 1990, 2550],
+        eh: [530, 1840, 2480],
+        ae: [660, 1720, 2410],
+        ah: [730, 1090, 2440],
+        aw: [570, 840, 2410],
+        uu: [440, 1020, 2240],
+        oo: [300, 870, 2240],
+        uh: [640, 1190, 2390],
+        er: [490, 1350, 1690],
+      };
+
+      // Each consonant is a list of moments: [seconds, resonances (null = the vowel's own),
+      // voice, breath through the mouth, hiss, hiss Hz]
+      const CONSONANTS = {
+        d: [
+          [0.05, [250, 1700, 2600], 0.08, 0, 0, 4000],
+          [0.015, [300, 1700, 2600], 0.2, 0, 0.35, 4000],
+        ],
+        g: [
+          [0.05, [250, 1900, 2200], 0.08, 0, 0, 2000],
+          [0.02, [300, 1900, 2200], 0.2, 0, 0.35, 2000],
+        ],
+        b: [
+          [0.05, [220, 900, 2200], 0.08, 0, 0, 900],
+          [0.01, [280, 900, 2200], 0.2, 0, 0.2, 900],
+        ],
+        t: [
+          [0.06, [350, 1700, 2600], 0, 0, 0, 4500],
+          [0.03, [350, 1700, 2600], 0, 0.1, 0.5, 4500],
+        ],
+        k: [
+          [0.06, [350, 1800, 2300], 0, 0, 0, 1900],
+          [0.04, [350, 1800, 2300], 0, 0.2, 0.5, 1900],
+        ],
+        p: [
+          [0.06, [350, 900, 2200], 0, 0, 0, 900],
+          [0.03, [350, 900, 2200], 0, 0.2, 0.3, 900],
+        ],
+        s: [[0.12, [350, 1700, 2600], 0, 0, 0.45, 6000]],
+        z: [[0.09, [300, 1700, 2600], 0.3, 0, 0.25, 6000]],
+        sh: [[0.12, [350, 1800, 2500], 0, 0, 0.5, 2900]],
+        j: [
+          [0.04, [250, 1800, 2500], 0.08, 0, 0, 2900],
+          [0.05, [300, 1800, 2500], 0.2, 0, 0.4, 2900],
+        ],
+        f: [[0.1, [350, 1000, 2200], 0, 0, 0.14, 5000]],
+        v: [[0.07, [280, 1000, 2200], 0.35, 0, 0.06, 5000]],
+        th: [[0.05, [280, 1300, 2500], 0.35, 0, 0.04, 5000]],
+        h: [[0.08, null, 0, 0.5, 0, 2000]],
+        m: [[0.08, [250, 1000, 2200], 0.4, 0, 0, 2000]],
+        n: [[0.08, [250, 1600, 2600], 0.4, 0, 0, 2000]],
+        l: [[0.07, [350, 1050, 2800], 0.6, 0, 0, 2000]],
+        r: [[0.08, [350, 1100, 1500], 0.6, 0, 0, 2000]],
+        w: [[0.07, [300, 650, 2200], 0.55, 0, 0, 2000]],
+        y: [[0.07, [270, 2250, 3000], 0.6, 0, 0, 2000]],
+      };
+
+      // The chorus of "Take Me Out to the Ball Game" (Jack Norworth and Albert Von Tilzer, 1908),
+      // in 3/4: each line is four bars, 12 beats.
+      // Each syllable: text, semitones from the key note, beats, consonants, vowels, consonants,
+      // and optionally silent beats at the end.
+      const BALL_GAME = [
+        [
+          ["Take", 0, 2, "t", "eh ee", "k"],
+          ["me", 12, 1, "m", "ee", ""],
+          ["out", 9, 1, "", "ah uu", "t"],
+          ["to", 7, 1, "t", "oo", ""],
+          ["the", 4, 1, "th", "uh", ""],
+          ["ball", 7, 3, "b", "aw", "l"],
+          ["game,", 2, 3, "g", "eh ee", "m", 0.5],
+        ],
+        [
+          ["take", 0, 2, "t", "eh ee", "k"],
+          ["me", 12, 1, "m", "ee", ""],
+          ["out", 9, 1, "", "ah uu", "t"],
+          ["with", 7, 1, "w", "ih", "th"],
+          ["the", 4, 1, "th", "uh", ""],
+          ["crowd.", 7, 6, "k r", "ah uu", "d", 1.5],
+        ],
+        [
+          ["Buy", 9, 1, "b", "ah ih", ""],
+          ["me", 8, 1, "m", "ee", ""],
+          ["some", 9, 1, "s", "uh", "m"],
+          ["pea-", 4, 1, "p", "ee", ""],
+          ["nuts", 5, 1, "n", "uh", "t s"],
+          ["and", 7, 1, "", "ae", "n d"],
+          ["Crack-", 9, 2, "k r", "ae", "k"],
+          ["er", 5, 1, "", "er", ""],
+          ["Jack.", 2, 3, "j", "ae", "k", 0.7],
+        ],
+        [
+          ["I", 9, 2, "", "ah ih", ""],
+          ["don't", 9, 1, "d", "aw uu", "n t"],
+          ["care", 9, 1, "k", "eh er", ""],
+          ["if", 11, 1, "", "ih", "f"],
+          ["I", 12, 1, "", "ah ih", ""],
+          ["nev-", 14, 1, "n", "eh", "v"],
+          ["er", 11, 1, "", "er", ""],
+          ["get", 9, 1, "g", "eh", "t"],
+          ["back.", 7, 1, "b", "ae", "k"],
+          ["Let", 4, 1, "l", "eh", "t"],
+          ["me", 2, 1, "m", "ee", ""],
+        ],
+        [
+          ["root,", 0, 2, "r", "oo", "t"],
+          ["root,", 12, 1, "r", "oo", "t"],
+          ["root", 9, 1, "r", "oo", "t"],
+          ["for", 7, 1, "f", "aw", "r"],
+          ["the", 4, 1, "th", "uh", ""],
+          ["home", 7, 3, "h", "aw uu", "m"],
+          ["team,", 2, 2, "t", "ee", "m", 0.4],
+          ["if", 2, 1, "", "ih", "f"],
+        ],
+        [
+          ["they", 0, 2, "th", "eh ee", ""],
+          ["don't", 2, 1, "d", "aw uu", "n t"],
+          ["win", 4, 1, "w", "ih", "n"],
+          ["it's", 5, 1, "", "ih", "t s"],
+          ["a", 7, 1, "", "uh", ""],
+          ["shame.", 9, 4, "sh", "eh ee", "m", 1],
+          ["For", 9, 1, "f", "aw", "r"],
+          ["it's", 11, 1, "", "ih", "t s"],
+        ],
+        [
+          ["one,", 12, 3, "w", "uh", "n", 0.4],
+          ["two,", 12, 3, "t", "oo", "", 0.4],
+          ["three", 12, 1, "th r", "ee", ""],
+          ["strikes,", 11, 1, "s t r", "ah ih", "k s"],
+          ["you're", 9, 1, "y", "aw", "r"],
+          ["out", 7, 1, "", "ah uu", "t"],
+          ["at", 6, 1, "", "ae", "t"],
+          ["the", 7, 1, "th", "uh", ""],
+        ],
+        [
+          ["old", 9, 3, "", "aw uu", "l d"],
+          ["ball", 11, 3, "b", "aw", "l"],
+          ["game.", 12, 6, "g", "eh ee", "m", 2],
+        ],
+      ];
+      const SONG_BEAT = 60 / 150;
+      const VOICE_KEY_HZ = 110; // A2
+      const BANDWIDTHS = [70, 100, 160, 250, 300];
+      const FIXED_FORMANTS = [3500, 4500];
+
+      // A lowpass filter with a resonant peak passes low frequencies unchanged, so five in a row
+      // give each vowel its natural balance. Web Audio takes this filter's Q in decibels.
+      const peakDb = (hz, i) => 20 * Math.log10(hz / BANDWIDTHS[i]);
+
+      /** Turn the song into moments the voice moves between, plus when each syllable starts. */
+      function composeSong(song) {
+        const keys = [];
+        const notes = [];
+        const add = (
+          t,
+          formants,
+          voice,
+          breath = 0,
+          hiss = 0,
+          hissHz = 4000,
+        ) => {
+          // Short syllables can crowd their own consonants; time still only moves forward
+          const last = keys.length ? keys[keys.length - 1].t + 0.004 : 0;
+          keys.push({
+            t: Math.max(t, last),
+            formants,
+            voice,
+            breath,
+            hiss,
+            hissHz,
+          });
+        };
+        const split = (text) => text.split(" ").filter(Boolean);
+        const moments = (names, vowel) =>
+          split(names).flatMap((name) =>
+            CONSONANTS[name].map(([secs, f, ...levels]) => ({
+              secs,
+              f: f ?? vowel,
+              levels,
+            })),
+          );
+        const length = (list) => list.reduce((sum, m) => sum + m.secs, 0);
+        const sayConsonants = (list, start) => {
+          for (const { secs, f, levels } of list) {
+            const edge = Math.min(0.015, secs / 3);
+            add(start + edge, f, ...levels);
+            add(start + secs - edge, f, ...levels);
+            start += secs;
+          }
+        };
+
+        let t = 0.3;
+        const syllables = song
+          .flat()
+          .map(([, semitone, beats, before, vowels, after, rest = 0]) => {
+            const path = split(vowels).map((name) => VOWELS[name]);
+            const syllable = {
+              semitone,
+              beats,
+              path,
+              rest,
+              start: t,
+              before: moments(before, path[0]),
+              after: moments(after, path[path.length - 1]),
+            };
+            t += beats * SONG_BEAT;
+            return syllable;
+          });
+
+        // Between two syllables, consonants may fill at most 40% of the note, or fast words lose their vowels
+        syllables.forEach((s, i) => {
+          const cluster = [...s.after, ...(syllables[i + 1]?.before ?? [])];
+          const squeeze = Math.min(
+            1,
+            ((s.beats - s.rest) * SONG_BEAT * 0.4) / length(cluster),
+          );
+          cluster.forEach((moment) => {
+            moment.secs *= squeeze;
+          });
         });
 
-        showPlaying();
-        showScopes();
-        // Rendering takes a moment, so do it before the first press
-        setTimeout(() => { nesChannels ??= renderChip(nesSong(NES_SCORE)); });
-    </script>
-</body>
+        add(0, syllables[0].path[0], 0);
+        syllables.forEach((s, i) => {
+          // Vowels land on the beat, so a syllable's first consonants borrow time from the one before
+          const next = syllables[i + 1];
+          const end =
+            s.start +
+            (s.beats - s.rest) * SONG_BEAT -
+            (next && !s.rest ? length(next.before) : 0);
+          const vowelEnd = end - length(s.after);
+          const [from, to] = [s.path[0], s.path[s.path.length - 1]];
 
+          // After a pause, stay silent until this syllable begins
+          if (!i || syllables[i - 1].rest) {
+            add(s.start - length(s.before) - 0.02, s.before[0]?.f ?? from, 0);
+          }
+          sayConsonants(s.before, s.start - length(s.before));
+          add(s.start + 0.04, from, 1);
+          const glide = Math.min(0.2, (vowelEnd - s.start) * 0.45);
+          if (from !== to) add(vowelEnd - glide, from, 1);
+          add(vowelEnd - 0.03, to, 0.9);
+          sayConsonants(s.after, vowelEnd);
+          if (s.rest || !next) add(end + 0.06, to, 0);
+
+          notes.push({
+            t: s.start - length(s.before),
+            start: s.start,
+            semitone: s.semitone,
+            long: s.beats > 1,
+          });
+        });
+        return { keys, notes, duration: t };
+      }
+
+      function playVoice(ctx, [out]) {
+        const gain = (value, to) => {
+          const node = new GainNode(ctx, { gain: value });
+          node.connect(to);
+          return node;
+        };
+        const formants = [...VOWELS.uh, ...FIXED_FORMANTS].map(
+          (hz, i) =>
+            new BiquadFilterNode(ctx, {
+              type: "lowpass",
+              frequency: hz,
+              Q: peakDb(hz, i),
+            }),
+        );
+        formants.reduce((a, b) => a.connect(b)).connect(out);
+
+        const cords = new OscillatorNode(ctx, {
+          type: "sawtooth",
+          frequency: VOICE_KEY_HZ,
+        });
+        const voice = gain(0, formants[0]);
+        cords.connect(voice);
+        const noise = new AudioBufferSourceNode(ctx, {
+          buffer: noiseBuffer(ctx),
+          loop: true,
+        });
+        const breath = gain(0, formants[0]);
+        const hiss = gain(0, out);
+        const hissFilter = new BiquadFilterNode(ctx, {
+          type: "bandpass",
+          frequency: 4000,
+          Q: 1.5,
+        });
+        noise.connect(breath);
+        noise.connect(hissFilter).connect(hiss);
+        const vibrato = new OscillatorNode(ctx, { frequency: 5.5 });
+        const vibratoDepth = gain(0, cords.detune);
+        vibrato.connect(vibratoDepth);
+        const sources = [cords, noise, vibrato];
+        sources.forEach((source) => source.start());
+
+        const { keys, notes, duration } = composeSong(BALL_GAME);
+        const stopQueue = keepAhead(ctx, (at) => {
+          for (const key of keys) {
+            const t = at + key.t;
+            key.formants.forEach((hz, i) => {
+              formants[i].frequency.linearRampToValueAtTime(hz, t);
+              formants[i].Q.linearRampToValueAtTime(peakDb(hz, i), t);
+            });
+            voice.gain.linearRampToValueAtTime(key.voice * 0.16, t);
+            breath.gain.linearRampToValueAtTime(key.breath * 0.16, t);
+            hiss.gain.linearRampToValueAtTime(key.hiss * 0.5, t);
+            hissFilter.frequency.linearRampToValueAtTime(key.hissHz, t);
+          }
+          for (const note of notes) {
+            cords.frequency.setTargetAtTime(
+              VOICE_KEY_HZ * 2 ** (note.semitone / 12),
+              at + note.t,
+              0.02,
+            );
+            vibratoDepth.gain.setTargetAtTime(0, at + note.t, 0.03);
+            if (note.long)
+              vibratoDepth.gain.setTargetAtTime(
+                18,
+                at + note.start + 0.35,
+                0.2,
+              );
+          }
+          return at + duration;
+        });
+        return (when) => {
+          stopQueue();
+          sources.forEach((source) => source.stop(when));
+        };
+      }
+
+      // ---------- The instruments ----------
+
+      // play(ctx, outs) starts the sound, one output per voice, and returns a function that stops it at a given time
+      const INSTRUMENTS = {
+        techno: {
+          name: "Techno",
+          about: "Drums, acid bass, and stabs, improvised bar by bar",
+          voices: ["Kick", "Bass", "Hats & claps", "Stabs"],
+          play: playTechno,
+        },
+        arcade: {
+          name: "Arcade (1980)",
+          about:
+            "Sirens, chomps, and fanfares from a maze game that plays itself",
+          voices: ["Voice 1", "Voice 2", "Voice 3"],
+          play: playArcade,
+        },
+        nes: {
+          name: "NES (1983)",
+          about:
+            "Two pulse waves, a triangle, and noise, playing a written score",
+          voices: [
+            "Pulse 1 · melody",
+            "Pulse 2 · chords",
+            "Triangle · bass",
+            "Noise · drums",
+          ],
+          play: playNes,
+        },
+        voice: {
+          name: "Voice",
+          about: "A buzz and five filters sing “Take Me Out to the Ball Game”",
+          voices: ["Voice"],
+          play: playVoice,
+        },
+      };
+
+      // ---------- Playback ----------
+
+      const $ = (id) => document.getElementById(id);
+      const FADE_SECONDS = 0.015;
+      let ctx, mix;
+      let playing = null;
+
+      function openAudio() {
+        if (!ctx) {
+          // Lets iPhones play this with the ring switch on silent
+          if (navigator.audioSession) navigator.audioSession.type = "playback";
+          ctx = new AudioContext();
+          mix = new DynamicsCompressorNode(ctx, { threshold: -12, ratio: 6 });
+          // Half gain keeps the mix comfortable at full device volume
+          mix
+            .connect(new GainNode(ctx, { gain: 0.5 }))
+            .connect(ctx.destination);
+        }
+        void ctx.resume();
+      }
+
+      function stop() {
+        if (!playing) return;
+        const { bus, stopSound } = playing;
+        playing = null;
+        bus.gain.setTargetAtTime(0, ctx.currentTime, FADE_SECONDS);
+        stopSound(ctx.currentTime + FADE_SECONDS * 8);
+        setTimeout(() => bus.disconnect(), 500);
+      }
+
+      function start() {
+        stop();
+        openAudio();
+        const bus = new GainNode(ctx);
+        bus.connect(mix);
+        // Each voice plays through its own analyser, which feeds its scope
+        const samples = ctx.sampleRate * (SCOPE_SECONDS + SEARCH_SECONDS);
+        const { voices, play } = INSTRUMENTS[instrument];
+        const analysers = voices.map(
+          () =>
+            new AnalyserNode(ctx, {
+              fftSize: 2 ** Math.ceil(Math.log2(samples)),
+            }),
+        );
+        analysers.forEach((analyser) => analyser.connect(bus));
+        playing = { bus, analysers, stopSound: play(ctx, analysers) };
+        if (!scopeFrame) scopeFrame = requestAnimationFrame(drawScope);
+      }
+
+      // ---------- The oscilloscope ----------
+
+      const SCOPE_SECONDS = 0.025;
+      const SEARCH_SECONDS = 0.0125; // just over one cycle of 82 Hz, the lowest note of the NES bass
+      // Each scope scales to its loudest recent peak, so that quiet voices like the hats still show;
+      // the floor keeps near-silence flat instead of magnifying it
+      const MIN_RANGE = 0.02;
+      const RANGE_DECAY = 0.98; // per frame
+      let scopeFrame = 0;
+      let scopes = [];
+
+      function showScopes() {
+        const { voices } = INSTRUMENTS[instrument];
+        const svg = "http://www.w3.org/2000/svg";
+        $("scopes").classList.toggle("grid", voices.length > 1);
+        scopes = voices.map((label) => {
+          const cell = document.createElement("div");
+          cell.className = "scope";
+          const scope = document.createElementNS(svg, "svg");
+          Object.entries({
+            viewBox: "0 -1 1 2",
+            preserveAspectRatio: "none",
+            role: "img",
+          }).forEach(([name, value]) => scope.setAttribute(name, value));
+          scope.setAttribute(
+            "aria-label",
+            `Oscilloscope showing the waveform of ${label.toLowerCase()}`,
+          );
+          const trace = document.createElementNS(svg, "path");
+          trace.classList.add("trace");
+          scope.append(trace);
+          cell.append(scope);
+          if (voices.length > 1) {
+            const name = document.createElement("span");
+            name.textContent = label;
+            cell.append(name);
+          }
+          return { cell, trace, range: MIN_RANGE };
+        });
+        $("scopes").replaceChildren(...scopes.map(({ cell }) => cell));
+      }
+
+      function drawScope() {
+        if (!playing) {
+          scopes.forEach(({ trace }) => trace.removeAttribute("d"));
+          scopeFrame = 0;
+          return;
+        }
+        const width = Math.round(ctx.sampleRate * SCOPE_SECONDS);
+        playing.analysers.forEach((analyser, index) => {
+          const scope = scopes[index];
+          const samples = new Float32Array(analyser.fftSize);
+          analyser.getFloatTimeDomainData(samples);
+          const latest = samples.length - width;
+          // Start each sweep at the deepest dip, so that a steady note stands still
+          let from = latest - Math.floor(ctx.sampleRate * SEARCH_SECONDS);
+          for (let i = from; i < latest; i++) {
+            if (samples[i] < samples[from]) from = i;
+          }
+          const sweep = samples.subarray(from, from + width);
+          const peak = sweep.reduce((max, x) => Math.max(max, Math.abs(x)), 0);
+          scope.range = Math.max(peak, scope.range * RANGE_DECAY, MIN_RANGE);
+          const scale = 0.9 / scope.range;
+          const points = Array.from(
+            sweep,
+            (v, i) =>
+              `${(i / (width - 1)).toFixed(4)} ${(-v * scale).toFixed(3)}`,
+          );
+          scope.trace.setAttribute("d", `M${points.join("L")}`);
+        });
+        scopeFrame = requestAnimationFrame(drawScope);
+      }
+
+      // ---------- Controls ----------
+
+      let instrument = "techno";
+
+      function showPlaying() {
+        $("play").textContent = playing ? "Stop" : "Play";
+      }
+
+      $("instruments").append(
+        ...Object.entries(INSTRUMENTS).map(([id, { name, about }]) => {
+          const label = document.createElement("label");
+          const input = document.createElement("input");
+          Object.assign(input, {
+            type: "radio",
+            name: "instrument",
+            value: id,
+            checked: id === instrument,
+          });
+          input.addEventListener("change", () => {
+            instrument = id;
+            document.body.dataset.instrument = id;
+            showScopes();
+            if (playing) start();
+          });
+          const title = document.createElement("span");
+          title.textContent = name;
+          const note = document.createElement("small");
+          note.textContent = about;
+          label.append(input, title, note);
+          return label;
+        }),
+      );
+
+      $("play").addEventListener("click", () => {
+        if (playing) stop();
+        else start();
+        showPlaying();
+      });
+
+      showPlaying();
+      showScopes();
+      // Rendering takes a moment, so do it before the first press
+      setTimeout(() => {
+        nesChannels ??= renderChip(nesSong(NES_SCORE));
+      });
+    </script>
+  </body>
 </html>
