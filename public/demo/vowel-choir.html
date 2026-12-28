@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <link rel="icon" href="data:,">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vowel Choir</title>
+    <style>
+        :root {
+            --panel: #2b2440;
+            --well: #191426;
+            --key: #3b3256;
+            --line: #5a4f7a;
+            --text: #f0ecf8;
+            --muted: #b0a6c8;
+            --signal: #ffb454;
+            --signal-ink: #2b1a00;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            background: var(--panel);
+            color: var(--text);
+            font: 15px/1.4 system-ui, sans-serif;
+        }
+
+        body>* {
+            width: 100%;
+            max-width: 960px;
+        }
+
+        #inputs {
+            display: grid;
+            gap: 12px;
+        }
+
+        #pad,
+        #keys {
+            width: 100%;
+            aspect-ratio: 400 / 330;
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        @media (max-width: 639px) {
+            #inputs {
+                max-width: 420px;
+            }
+
+            /* Stacked, the keys go nearest the thumbs */
+            #pad {
+                order: -1;
+            }
+        }
+
+        @media (min-width: 640px) {
+            #inputs {
+                grid-template-columns: 1fr 1fr;
+            }
+        }
+
+        #pad {
+            display: block;
+            background: var(--well);
+            border-radius: 10px;
+            cursor: crosshair;
+        }
+
+        #pad:focus-visible,
+        button:focus-visible {
+            outline: 2px solid var(--signal);
+            outline-offset: 2px;
+        }
+
+        .mouth {
+            fill: #221b35;
+            stroke: var(--line);
+        }
+
+        .axis {
+            fill: var(--muted);
+            font-size: 11px;
+        }
+
+        .vowel {
+            fill: var(--text);
+            font-size: 15px;
+            font-weight: 600;
+            text-anchor: middle;
+        }
+
+        .vowel.near {
+            fill: var(--signal);
+        }
+
+        #dot {
+            fill: var(--signal);
+            opacity: 0.35;
+        }
+
+        #dot.on {
+            opacity: 1;
+        }
+
+        #keys {
+            display: grid;
+            grid-template: repeat(4, 1fr) / repeat(4, 1fr);
+            gap: 6px;
+        }
+
+        button {
+            min-width: 0;
+            min-height: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            border: 1px solid transparent;
+            border-radius: 8px;
+            background: var(--key);
+            color: var(--text);
+            font: inherit;
+            font-weight: 600;
+            cursor: pointer;
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        /* The scale starts over at each of these */
+        button.root {
+            border-color: var(--signal);
+        }
+
+        button.on {
+            background: var(--signal);
+            color: var(--signal-ink);
+        }
+
+        button small {
+            color: var(--muted);
+            font-weight: 400;
+        }
+
+        button.on small {
+            color: inherit;
+        }
+
+        @media (hover: none) {
+            button small {
+                display: none;
+            }
+        }
+
+        #scope {
+            display: block;
+            height: 60px;
+            background: var(--well);
+            border-radius: 10px;
+        }
+
+        #scope path {
+            fill: none;
+            stroke: var(--line);
+            vector-effect: non-scaling-stroke;
+        }
+
+        #scope #trace {
+            stroke: var(--signal);
+            stroke-width: 1.5;
+            stroke-linejoin: round;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="inputs">
+        <div id="keys" role="group" aria-label="Keys, lowest note at the bottom left"></div>
+        <svg id="pad" viewBox="0 0 400 330" tabindex="0" role="application"
+            aria-label="Vowel map. Drag, or use the arrow keys, to change the vowel being sung.">
+            <path class="mouth" d="M14 34 H386 V302 H112 Z" />
+            <text class="axis" x="14" y="22">tongue forward</text>
+            <text class="axis" x="386" y="22" text-anchor="end">tongue back</text>
+            <text class="axis" x="14" y="302">mouth open ↓</text>
+            <g id="labels"></g>
+            <circle id="dot" r="11" />
+        </svg>
+    </div>
+
+    <svg id="scope" viewBox="0 -1 1 2" preserveAspectRatio="none" role="img"
+        aria-label="Oscilloscope showing the waveform of the choir">
+        <path d="M0 0 H1" />
+        <path id="trace" />
+    </svg>
+
+    <script>
+        // Each held key has its own voice, and the map is the one mouth they all share.
+        // The voice is the one in vowel-synthesis.html, which explains it in more depth.
+
+        // Average F1, F2, F3 in Hz for adult male American speakers: Peterson & Barney, 1952
+        const VOWELS = {
+            beet: [270, 2290, 3010],
+            bit: [390, 1990, 2550],
+            bet: [530, 1840, 2480],
+            bat: [660, 1720, 2410],
+            bot: [730, 1090, 2440],
+            bought: [570, 840, 2410],
+            book: [440, 1020, 2240],
+            boot: [300, 870, 2240],
+            but: [640, 1190, 2390],
+            bird: [490, 1350, 1690],
+        };
+        const FIXED_FORMANTS = [3500, 4500];
+        const BANDWIDTHS = [70, 100, 160, 250, 300];
+
+        const LOWEST_HZ = 98; // G2
+        const SCALE = [['G', 0], ['A', 2], ['B', 4], ['D', 7], ['E', 9]]; // major pentatonic, in semitones
+        // Lowest note first. Physical positions, so the block keeps its shape on any keyboard layout
+        const KEY_CODES = [
+            'KeyZ', 'KeyX', 'KeyC', 'KeyV',
+            'KeyA', 'KeyS', 'KeyD', 'KeyF',
+            'KeyQ', 'KeyW', 'KeyE', 'KeyR',
+            'Digit1', 'Digit2', 'Digit3', 'Digit4',
+        ];
+        const NOTES = KEY_CODES.map((code, i) => {
+            const octave = Math.floor(i / SCALE.length);
+            const [letter, semitone] = SCALE[i % SCALE.length];
+            return {
+                name: letter + (octave + (semitone < 5 ? 2 : 3)), // octave numbers go up at C
+                hz: LOWEST_HZ * 2 ** (octave + semitone / 12),
+                hint: code.at(-1),
+                root: semitone === 0,
+            };
+        });
+
+        const LEVEL = 0.1; // per voice
+        const RELEASE = 0.12; // seconds, a time constant
+
+        const $ = (id) => document.getElementById(id);
+        const pad = $('pad'), dot = $('dot'), keys = $('keys');
+        const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+
+        // ---------- The mouth ----------
+
+        let mouth = VOWELS.but.slice(0, 2); // F1, F2
+
+        // The third resonance isn't on the map, so borrow it from the vowels nearby
+        function thirdFormant(f1, f2) {
+            let sum = 0, total = 0;
+            for (const [a, b, c] of Object.values(VOWELS)) {
+                const weight = 1 / (0.002 + Math.log(f1 / a) ** 2 + Math.log(f2 / b) ** 2);
+                sum += c * weight;
+                total += weight;
+            }
+            return sum / total;
+        }
+
+        /** The five filter settings for a note at the current vowel. */
+        function resonances(hz) {
+            const [f1, f2] = mouth;
+            // Left below a high note, F1 would muffle it; sopranos open their mouths to raise it too
+            const formants = [Math.max(f1, hz * 0.8), f2, thirdFormant(f1, f2), ...FIXED_FORMANTS];
+            return formants.map((frequency, i) => {
+                // High notes have few harmonics, and one landing on a narrow peak would shout
+                const bandwidth = Math.max(BANDWIDTHS[i], hz * 0.35);
+                return { frequency, Q: 20 * Math.log10(frequency / bandwidth) }; // Q in decibels
+            });
+        }
+
+        // ---------- The voices ----------
+
+        let ctx, output, analyser;
+        function openAudio() {
+            if (!ctx) {
+                // Lets iPhones play this with the ring switch on silent
+                if (navigator.audioSession) navigator.audioSession.type = 'playback';
+                ctx = new AudioContext();
+                output = new GainNode(ctx);
+                const echo = new DelayNode(ctx, { delayTime: 0.31 });
+                const feedback = new GainNode(ctx, { gain: 0.35 });
+                const compressor = new DynamicsCompressorNode(ctx, { threshold: -14, ratio: 6 });
+                output.connect(compressor);
+                output.connect(feedback).connect(echo).connect(compressor);
+                echo.connect(feedback);
+
+                const samples = ctx.sampleRate * (SCOPE_SECONDS + SEARCH_SECONDS);
+                analyser = new AnalyserNode(ctx, { fftSize: 2 ** Math.ceil(Math.log2(samples)) });
+                compressor.connect(analyser).connect(ctx.destination);
+            }
+            void ctx.resume();
+        }
+
+        function startVoice(hz) {
+            const now = ctx.currentTime;
+            // Every singer is a little off, which keeps a chord from sounding like one machine
+            const cords = new OscillatorNode(ctx, { type: 'sawtooth', frequency: hz, detune: Math.random() * 10 - 5 });
+            const vibrato = new OscillatorNode(ctx, { frequency: 5 + Math.random() });
+            const vibratoDepth = new GainNode(ctx, { gain: 0 });
+            const level = new GainNode(ctx, { gain: 0 });
+            const formants = resonances(hz).map((settings) =>
+                new BiquadFilterNode(ctx, { type: 'lowpass', ...settings }));
+
+            cords.connect(level).connect(formants[0]);
+            formants.reduce((a, b) => a.connect(b)).connect(output);
+            vibrato.connect(vibratoDepth).connect(cords.detune);
+            level.gain.setTargetAtTime(LEVEL, now, 0.02);
+            vibratoDepth.gain.setTargetAtTime(14, now + 0.4, 0.3);
+            cords.start();
+            vibrato.start();
+
+            return {
+                reshape() {
+                    resonances(hz).forEach(({ frequency, Q }, i) => {
+                        formants[i].frequency.setTargetAtTime(frequency, ctx.currentTime, 0.02);
+                        formants[i].Q.setTargetAtTime(Q, ctx.currentTime, 0.02);
+                    });
+                },
+                release() {
+                    // Phones only unlock sound when a finger lifts, so a first tap rings on long enough to hear
+                    void ctx.resume();
+                    const end = ctx.currentTime + (ctx.state === 'running' ? 0.03 : 0.35);
+                    level.gain.setTargetAtTime(0, end, RELEASE);
+                    cords.onended = () => formants.at(-1).disconnect();
+                    cords.stop(end + RELEASE * 8);
+                    vibrato.stop(end + RELEASE * 8);
+                },
+            };
+        }
+
+        // ---------- Holding notes ----------
+
+        // What is holding each note down: a pointer id, a key code, or 'pad'. Two can share a note.
+        const holders = new Map(); // holder => note index
+        const voices = new Map(); // note index => voice
+        let lastNote = 5; // G3, until a key is played
+        let quietAt = 0;
+
+        function press(holder, note) {
+            if (holders.get(holder) === note) return;
+            openAudio();
+            const before = holders.get(holder);
+            holders.set(holder, note);
+            if (!voices.has(note)) voices.set(note, startVoice(NOTES[note].hz));
+            buttons[note].classList.add('on');
+            lastNote = note;
+            if (before !== undefined) letGo(before);
+            // The pad sings only when nothing else does
+            if (holder !== 'pad') lift('pad');
+            showMouth();
+            startScope();
+        }
+
+        function lift(holder) {
+            const note = holders.get(holder);
+            if (note === undefined) return;
+            holders.delete(holder);
+            letGo(note);
+            showMouth();
+        }
+
+        function letGo(note) {
+            if ([...holders.values()].includes(note)) return;
+            voices.get(note).release();
+            voices.delete(note);
+            buttons[note].classList.remove('on');
+            quietAt = ctx.currentTime + 3; // the echoes have faded by then
+        }
+
+        // ---------- The keys ----------
+
+        const buttons = NOTES.map(({ name, hint, root }, i) => {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.dataset.note = i;
+            button.classList.toggle('root', root);
+            button.setAttribute('aria-label', name);
+            const small = document.createElement('small');
+            small.textContent = hint;
+            button.append(name, small);
+            return button;
+        });
+        // Rows run upward, like the pitch
+        for (let row = 3; row >= 0; row--) keys.append(...buttons.slice(row * 4, row * 4 + 4));
+
+        const noteOf = (element) => {
+            const button = element?.closest?.('[data-note]');
+            return button ? Number(button.dataset.note) : null;
+        };
+
+        keys.addEventListener('pointerdown', (event) => {
+            const note = noteOf(event.target);
+            if (note === null) return;
+            keys.setPointerCapture(event.pointerId);
+            press(event.pointerId, note);
+        });
+        keys.addEventListener('pointermove', (event) => {
+            if (!holders.has(event.pointerId)) return;
+            const note = noteOf(document.elementFromPoint(event.clientX, event.clientY));
+            // Between keys, hold on to the last one
+            if (note !== null) press(event.pointerId, note);
+        });
+        for (const type of ['pointerup', 'pointercancel']) {
+            keys.addEventListener(type, (event) => lift(event.pointerId));
+        }
+        // A long press is a held note, not a menu
+        $('inputs').addEventListener('contextmenu', (event) => event.preventDefault());
+
+        // ---------- The map ----------
+
+        // Map edges in Hz, spaced by ratio because that is how we hear
+        const F1 = [240, 800], F2 = [2500, 750];
+        const BOX = { x: 34, y: 34, w: 332, h: 254 };
+        const toUnit = ([a, b], hz) => Math.log(hz / a) / Math.log(b / a);
+        const toHz = ([a, b], unit) => a * (b / a) ** clamp(unit, 0, 1);
+        const place = ([f1, f2]) => [BOX.x + BOX.w * toUnit(F2, f2), BOX.y + BOX.h * toUnit(F1, f1)];
+
+        const labels = Object.entries(VOWELS).map(([word, formants]) => {
+            const [x, y] = place(formants);
+            const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+            text.setAttribute('class', 'vowel');
+            text.setAttribute('x', x);
+            text.setAttribute('y', y + 5);
+            text.textContent = word;
+            $('labels').append(text);
+            return { x, y, text };
+        });
+
+        function showMouth() {
+            const [x, y] = place(mouth);
+            const on = voices.size > 0;
+            dot.setAttribute('cx', x);
+            dot.setAttribute('cy', y);
+            dot.classList.toggle('on', on);
+            const distance = (label) => Math.hypot(label.x - x, label.y - y);
+            const near = labels.reduce((a, b) => (distance(a) <= distance(b) ? a : b));
+            labels.forEach((label) => label.text.classList.toggle('near', on && label === near));
+        }
+
+        function shape(f1, f2) {
+            mouth = [f1, f2];
+            voices.forEach((voice) => voice.reshape());
+            showMouth();
+        }
+
+        let padPointer = null;
+        function follow(event) {
+            const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(pad.getScreenCTM().inverse());
+            shape(toHz(F1, (point.y - BOX.y) / BOX.h), toHz(F2, (point.x - BOX.x) / BOX.w));
+        }
+
+        pad.addEventListener('pointerdown', (event) => {
+            if (padPointer !== null) return;
+            padPointer = event.pointerId;
+            pad.setPointerCapture(padPointer);
+            follow(event);
+            if (!voices.size) press('pad', lastNote);
+        });
+        pad.addEventListener('pointermove', (event) => {
+            if (event.pointerId === padPointer) follow(event);
+        });
+        for (const type of ['pointerup', 'pointercancel']) {
+            pad.addEventListener(type, (event) => {
+                if (event.pointerId !== padPointer) return;
+                padPointer = null;
+                lift('pad');
+            });
+        }
+
+        // ---------- The computer keyboard ----------
+
+        const ARROWS = { ArrowUp: [-0.04, 0], ArrowDown: [0.04, 0], ArrowLeft: [0, -0.04], ArrowRight: [0, 0.04] };
+
+        document.addEventListener('keydown', (event) => {
+            if (event.ctrlKey || event.metaKey || event.altKey) return;
+            const move = ARROWS[event.key];
+            if (move) {
+                // Otherwise the arrows scroll, as usual
+                if (!voices.size && document.activeElement !== pad) return;
+                event.preventDefault();
+                shape(...[F1, F2].map((range, i) => toHz(range, toUnit(range, mouth[i]) + move[i])));
+                if (!voices.size) press('pad', lastNote);
+                return;
+            }
+            const played = KEY_CODES.indexOf(event.code);
+            const focused = ['Space', 'Enter'].includes(event.code) ? noteOf(event.target) : null;
+            const note = played >= 0 ? played : focused;
+            if (note === null) return;
+            event.preventDefault();
+            if (!event.repeat) press(event.code, note);
+        });
+        document.addEventListener('keyup', (event) => {
+            if (!ARROWS[event.key]) lift(event.code);
+            else if (padPointer === null) lift('pad');
+        });
+        // Key releases go unheard once the focus is elsewhere
+        window.addEventListener('blur', () => {
+            padPointer = null;
+            [...holders.keys()].forEach(lift);
+        });
+
+        // ---------- The oscilloscope ----------
+
+        const SCOPE_SECONDS = 0.025;
+        const SEARCH_SECONDS = 0.0105; // just over one cycle of the lowest note, 98 Hz
+        let scopeFrame = 0;
+
+        function drawScope() {
+            const samples = new Float32Array(analyser.fftSize);
+            analyser.getFloatTimeDomainData(samples);
+            const width = Math.round(ctx.sampleRate * SCOPE_SECONDS);
+            const latest = samples.length - width;
+
+            // Start each sweep at the deepest dip, so that a steady note stands still
+            let start = latest - Math.floor(ctx.sampleRate * SEARCH_SECONDS);
+            for (let i = start; i < latest; i++) {
+                if (samples[i] < samples[start]) start = i;
+            }
+            const points = Array.from(samples.subarray(start, start + width), (v, i) =>
+                `${(i / (width - 1)).toFixed(4)} ${(-v).toFixed(3)}`);
+            $('trace').setAttribute('d', `M${points.join('L')}`);
+
+            const sounding = voices.size || ctx.currentTime < quietAt;
+            scopeFrame = sounding ? requestAnimationFrame(drawScope) : 0;
+        }
+
+        function startScope() {
+            if (!scopeFrame) scopeFrame = requestAnimationFrame(drawScope);
+        }
+
+        showMouth();
+    </script>
+</body>
+
+</html>
