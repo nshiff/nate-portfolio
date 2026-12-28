@@ -117,7 +117,7 @@
 
         #keys {
             display: grid;
-            grid-template: repeat(4, 1fr) / repeat(4, 1fr);
+            grid-template: repeat(5, 1fr) / repeat(4, 1fr);
             gap: 6px;
         }
 
@@ -144,6 +144,10 @@
         /* The scale starts over at each of these */
         button.root {
             border-color: var(--signal);
+        }
+
+        button.wide {
+            grid-column: 1 / -1;
         }
 
         button.on {
@@ -189,7 +193,7 @@
 
 <body>
     <div id="inputs">
-        <div id="keys" role="group" aria-label="Keys, lowest note at the bottom left"></div>
+        <div id="keys" role="group" aria-label="Keys, lowest note at the bottom"></div>
         <svg id="pad" viewBox="0 0 400 330" tabindex="0" role="application"
             aria-label="Vowel map. Drag, or use the arrow keys, to change the vowel being sung.">
             <path class="mouth" d="M14 34 H386 V302 H112 Z" />
@@ -227,9 +231,9 @@
         const FIXED_FORMANTS = [3500, 4500];
         const BANDWIDTHS = [70, 100, 160, 250, 300];
 
-        const LOWEST_HZ = 98; // G2
+        const GRID_LOWEST_HZ = 98; // G2
         const SCALE = [['G', 0], ['A', 2], ['B', 4], ['D', 7], ['E', 9]]; // major pentatonic, in semitones
-        // Lowest note first. Physical positions, so the block keeps its shape on any keyboard layout
+        // The grid, lowest note first. Physical positions, so the block keeps its shape on any keyboard layout
         const KEY_CODES = [
             'KeyZ', 'KeyX', 'KeyC', 'KeyV',
             'KeyA', 'KeyS', 'KeyD', 'KeyF',
@@ -241,11 +245,14 @@
             const [letter, semitone] = SCALE[i % SCALE.length];
             return {
                 name: letter + (octave + (semitone < 5 ? 2 : 3)), // octave numbers go up at C
-                hz: LOWEST_HZ * 2 ** (octave + semitone / 12),
+                hz: GRID_LOWEST_HZ * 2 ** (octave + semitone / 12),
                 hint: code.at(-1),
                 root: semitone === 0,
             };
         });
+        // One more step down the scale from the grid, on a key as wide as the space bar that plays it
+        KEY_CODES.push('Space');
+        NOTES.push({ name: 'E2', hz: GRID_LOWEST_HZ * 2 ** (-3 / 12), hint: 'space', wide: true });
 
         const LEVEL = 0.1; // per voice
         const RELEASE = 0.12; // seconds, a time constant
@@ -291,7 +298,7 @@
                 ctx = new AudioContext();
                 output = new GainNode(ctx);
                 const echo = new DelayNode(ctx, { delayTime: 0.31 });
-                const feedback = new GainNode(ctx, { gain: 0.35 });
+                const feedback = new GainNode(ctx, { gain: 0.18 });
                 const compressor = new DynamicsCompressorNode(ctx, { threshold: -14, ratio: 6 });
                 output.connect(compressor);
                 output.connect(feedback).connect(echo).connect(compressor);
@@ -382,11 +389,12 @@
 
         // ---------- The keys ----------
 
-        const buttons = NOTES.map(({ name, hint, root }, i) => {
+        const buttons = NOTES.map(({ name, hint, root = false, wide = false }, i) => {
             const button = document.createElement('button');
             button.type = 'button';
             button.dataset.note = i;
             button.classList.toggle('root', root);
+            button.classList.toggle('wide', wide);
             button.setAttribute('aria-label', name);
             const small = document.createElement('small');
             small.textContent = hint;
@@ -395,6 +403,7 @@
         });
         // Rows run upward, like the pitch
         for (let row = 3; row >= 0; row--) keys.append(...buttons.slice(row * 4, row * 4 + 4));
+        keys.append(buttons.at(-1));
 
         const noteOf = (element) => {
             const button = element?.closest?.('[data-note]');
@@ -496,7 +505,7 @@
                 return;
             }
             const played = KEY_CODES.indexOf(event.code);
-            const focused = ['Space', 'Enter'].includes(event.code) ? noteOf(event.target) : null;
+            const focused = event.code === 'Enter' ? noteOf(event.target) : null;
             const note = played >= 0 ? played : focused;
             if (note === null) return;
             event.preventDefault();
@@ -515,7 +524,7 @@
         // ---------- The oscilloscope ----------
 
         const SCOPE_SECONDS = 0.025;
-        const SEARCH_SECONDS = 0.0105; // just over one cycle of the lowest note, 98 Hz
+        const SEARCH_SECONDS = 0.0125; // just over one cycle of the lowest note, 82 Hz
         let scopeFrame = 0;
 
         function drawScope() {
