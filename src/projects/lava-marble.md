@@ -16,8 +16,4 @@ frame:
   minHeight: 440px
 ---
 
-A fluid simulation on the surface of a sphere. Move the mouse to stir, or drag a finger on a touchscreen, and click or tap to poke it. Anything flung over the edge carries on around the back.
-
-It began as a simulation of simmering oobleck, the cornstarch mixture that stiffens when you push it hard. Turn up Simmer in the Controls panel to bring back the bubbling.
-
 This project was created using AI-assisted development with <a href="https://claude.ai" target="_blank" rel="noopener noreferrer">Claude</a>.
