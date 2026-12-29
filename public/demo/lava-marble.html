@@ -22,7 +22,7 @@ canvas{display:block;width:min(95vw,95vh);width:min(95vw,95dvh);aspect-ratio:1;b
 </style>
 </head>
 <body>
-<canvas id="c" role="img" aria-label="Lava Marble: a round dish of thick fluid, colored by activity like a thermal camera. Move over it to stir, click to poke."></canvas>
+<canvas id="c" role="img" aria-label="Lava Marble: a ball covered in thick fluid, colored by activity like a thermal camera. Move over it to stir, click to poke."></canvas>
 <div id="ui">
   <div id="panel" role="group" aria-label="Fluid controls" hidden></div>
   <button id="toggle" type="button" aria-expanded="false" aria-controls="panel">Controls</button>
@@ -31,12 +31,11 @@ canvas{display:block;width:min(95vw,95vh);width:min(95vw,95dvh);aspect-ratio:1;b
 <script>
 {
 // ---------------------------------------------------------------------------
-// Tuning. Lengths are in "pool units": the dish is just under 1 unit across.
-// Times are in seconds.
+// Tuning. The marble is just under 1 unit across. Times are in seconds.
 // ---------------------------------------------------------------------------
 const CFG = {
-  simCells: 210,        // velocity grid: about simCells² cells
-  heatCells: 760,       // heat grid: about heatCells² cells
+  simCells: 300,        // flow map: simCells² cells per half of the marble
+  heatCells: 800,       // heat map: heatCells² cells per half
   pressureIters: 24,
   viscosityIters: 16,
 
@@ -47,14 +46,14 @@ const CFG = {
   jamMelt: 1.7,         // how fast a jam relaxes
   fluidity: 0,          // 0 = gloopy, 1 = runs and swirls like water
   cooling: 0.25,           // how fast heat fades
-  drag: 0.75,           // friction against the bottom of the pool
+  drag: 0.75,           // friction that brings the fluid to rest
 
-  simmer: 0,          // blooms per second
-  waveSpeed: 0.15,      // slow, syrupy ripples
-  waveFade: 1/0.3,       // how fast echoes die away (0 = ring forever)
+  simmer: 0,          // blooms per second on the near side
 
   stirRadius: 0.034,
 };
+const RADIUS = 0.49;
+
 // The sliders. Each one writes to CFG through set().
 const BASE = {...CFG};
 const CONTROLS = [
@@ -67,15 +66,21 @@ const CONTROLS = [
     }},
   {id:'fluidity', name:'Fluidity', min:0, max:100, step:1, start:CFG.fluidity*100, set:v => CFG.fluidity = v/100, text:v => v+'%'},
   {id:'cooling', name:'Cooling', min:-2, max:2, step:.1, start:Math.log2(CFG.cooling), set:v => CFG.cooling = 2**v, text:v => (2**v).toFixed(2)+'×'},
-  {id:'echo', name:'Echo length', min:.3, max:20, step:.1, start:+(1/CFG.waveFade).toFixed(1), set:v => CFG.waveFade = 1/v, text:v => v.toFixed(1)+' sec'},
-  {id:'speed', name:'Wave speed', min:.15, max:1.6, step:.05, start:CFG.waveSpeed, set:v => CFG.waveSpeed = v, text:v => v.toFixed(2)},
 ];
-const MAX_EVENTS = 40, MAX_KICKS = 16;
-const RIM = 0.49;         // dish radius; the grid is a 1 x 1 square around it
+const MAX_EVENTS = 64;
 
 // ---------------------------------------------------------------------------
-// Shaders
+// The marble's surface is stored as two square maps side by side: the half facing
+// the viewer (z > 0), then the far half. Each reaches slightly past the equator so
+// lookups near the seam have neighbors to blend with.
+//
+// Flow uses a stereographic map: angles are true, so the usual grid equations hold
+// once lengths are scaled by lam. Heat uses an equal-area map, which spends its
+// detail more evenly. Vectors are 3D arrows tangent to the surface, so they mean the
+// same thing in either map.
 // ---------------------------------------------------------------------------
+const FLOW_EDGE = 1.08, HEAT_EDGE = 1.04;
+
 const VERT = `#version 300 es
 out vec2 uv;
 void main(){ uv = vec2((gl_VertexID<<1)&2, gl_VertexID&2); gl_Position = vec4(uv*2.-1.,0.,1.); }`;
@@ -83,227 +88,201 @@ void main(){ uv = vec2((gl_VertexID<<1)&2, gl_VertexID&2); gl_Position = vec4(uv
 const HEAD = `#version 300 es
 precision highp float; precision highp sampler2D;
 in vec2 uv; out vec4 o;
-uniform vec2 px;      // one texel of the simulation grid, in uv
-uniform vec2 size;    // pool size, in pool units
+uniform vec2 px;      // one texel of a flow map, in uv
+uniform float hp;     // one texel of a flow map, in map coordinates
 uniform float dt, time;
-const float RIM = ${RIM.toFixed(4)};
-bool outside(vec2 c){ return length(c*size-.5*size) > RIM; }
-// Pull a sample point back inside the dish, clear of the empty cells beyond the rim
-vec2 keep(vec2 c){
-  vec2 d = (c-.5)*size; float r = length(d), m = RIM-1.5*px.x*size.x;
-  return r>m ? .5+d*(m/r)/size : c;
-}
+const float R = ${RADIUS.toFixed(4)}, E = ${FLOW_EDGE.toFixed(4)}, EH = ${HEAT_EDGE.toFixed(4)};
+
+// Which half (s = 1 near, -1 far) and where on its map
+void chart(float e, out float s, out vec2 p){ s = uv.x<.5 ? 1. : -1.; p = (vec2(fract(uv.x*2.),uv.y)*2.-1.)*e; }
+vec2 atlas(float s, vec2 p, float e){ p = p/e*.5+.5; return vec2(p.x*.5+(s<0. ? .5 : 0.), p.y); }
+
+vec3 flowDir(float s, vec2 p){ float m=dot(p,p); return vec3(2.*p,s*(1.-m))/(1.+m); }
+vec2 flowUV(vec3 n){ return atlas(n.z<0. ? -1. : 1., n.xy/(1.+abs(n.z)), E); }
+vec3 heatDir(float s, vec2 p){ float m=dot(p,p); return vec3(p*sqrt(2.-m),s*(1.-m)); }
+vec2 heatUV(vec3 n){ return atlas(n.z<0. ? -1. : 1., n.xy/sqrt(1.+abs(n.z)), EH); }
+
+// Neighbor lookup that crosses to the other half's map past the equator
+vec2 nearby(float s, vec2 q){ float m=dot(q,q); return m>1. ? atlas(-s,q/m,E) : atlas(s,q,E); }
+
+// 3D tangent arrow <-> components along the map's own axes
+vec2 comps(float s, vec2 p, vec3 u){ return u.xy-2.*p*(dot(p,u.xy)+s*u.z)/(1.+dot(p,p)); }
+vec3 arrow(float s, vec2 p, vec2 u){ float k=2.*dot(p,u)/(1.+dot(p,p)); return vec3(u-p*k,-s*k); }
+vec3 flat3(vec3 n, vec3 u){ return u-n*dot(n,u); }
+float lamAt(vec2 p){ return 2./(1.+dot(p,p)); }
+`;
+// Shared opening of every pass over a flow map
+const FLOW = `
+  float s; vec2 p; chart(E,s,p);
+  if(dot(p,p) > E*E){ o=vec4(0); return; }
+  vec3 n = flowDir(s,p); float lam = lamAt(p);
+  vec2 X = vec2(hp,0), Y = vec2(0,hp);
 `;
 
 const FS = {
   copy: `uniform sampler2D a; void main(){ o = texture(a,uv); }`,
 
-  // Ripples: a wave equation whose waves bounce off the rim.
-  // r: velocity potential (its slope moves the fluid), g: its rate of change (crest height)
-  wave: `
-uniform sampler2D wav; uniform float speed, fade; uniform int nk; uniform vec4 kicks[${MAX_KICKS}];
-vec2 W(vec2 d, vec2 c){ vec2 q=uv+d*px; return outside(q) ? c : texture(wav,q).xy; }
-void main(){
-  if(outside(uv)){ o=vec4(0); return; }
-  vec2 c = texture(wav,uv).xy;
-  vec2 sum = W(vec2(1,0),c)+W(vec2(-1,0),c)+W(vec2(0,1),c)+W(vec2(0,-1),c);
-  vec2 lap = sum-4.*c;
-  float h = px.x*size.x;
-  float v = c.y + dt*speed*speed*lap.x/(h*h) + min(.2,dt*2.5)*lap.y;
-  v *= exp(-dt*fade);
-  float p = (c.x+dt*v)*exp(-dt*.25);
-  for(int i=0;i<nk;i++){ vec2 d=uv*size-kicks[i].xy; p -= kicks[i].z*exp(-dot(d,d)/(kicks[i].w*kicks[i].w)); }
-  o = vec4(p,v,0,1);
-}`,
-
   // Radial pushes from blooms and shockwaves. These are upwellings:
   // fluid arriving from below, so this field is allowed to have divergence.
   push: `
-uniform sampler2D wav; uniform int n; uniform vec4 ea[${MAX_EVENTS}], eb[${MAX_EVENTS}];
-void main(){
-  vec2 p = uv*size, v = vec2(0);
-  for(int i=0;i<n;i++){
-    vec2 d = p-ea[i].xy; float r = length(d)+1e-5, q = (r-ea[i].z)/ea[i].w;
+uniform int n_; uniform vec4 ea[${MAX_EVENTS}], eb[${MAX_EVENTS}];
+void main(){ ${FLOW}
+  vec3 v = vec3(0);
+  for(int i=0;i<n_;i++){
+    vec3 c = ea[i].xyz, d = n-c;
+    float r = 2.*R*asin(min(1.,.5*length(d)))+1e-5, w = eb[i].w, q = (r-ea[i].w)/w;
     if(q>3.) continue;
-    float th = atan(d.y,d.x), ph = eb[i].z;
+    vec3 a = normalize(cross(c,abs(c.z)<.8 ? vec3(0,0,1) : vec3(1,0,0)));
+    float th = atan(dot(d,cross(c,a)),dot(d,a)), ph = eb[i].z;
     // Lopsided outline, so nothing is a perfect circle. Fades out toward the center,
     // where the angle is undefined and would pinch the surface.
-    float rim = r/(ea[i].z+ea[i].w); rim = min(rim*rim,1.);
-    float lobes = 1.+eb[i].y*rim*(.55*sin(2.*th+ph)+.45*sin(3.*th-ph*1.7)+.35*sin(5.*th+ph*2.3));
-    // finer ragged edge for shockwaves
-    lobes += eb[i].w*rim*(.5*sin(7.*th+ph*3.1)+.45*sin(11.*th-ph*1.3)+.4*sin(17.*th+ph*4.7));
-    lobes = max(lobes,.08);
-    v += d/r * eb[i].x * lobes * exp(-q*q) * r/(r+ea[i].w*.35);
+    float rim = r/(ea[i].w+w); rim = min(rim*rim,1.);
+    float lobes = max(.08,1.+eb[i].y*rim*(.55*sin(2.*th+ph)+.45*sin(3.*th-ph*1.7)+.35*sin(5.*th+ph*2.3)));
+    v += normalize(flat3(n,d)+1e-6)*eb[i].x*lobes*exp(-q*q)*r/(r+w*.35);
   }
-  if(outside(uv)){ o=vec4(0); return; }
-  // Nothing is pushed through the rim, but it can still slide along it
-  vec2 m = p-.5*size; float r = length(m)+1e-5; m /= r;
-  v -= m*max(dot(v,m),0.)*(1.-smoothstep(0.,.05,RIM-r));
-  float c = texture(wav,uv).r;
-  vec2 L=uv-vec2(px.x,0), R=uv+vec2(px.x,0), B=uv-vec2(0,px.y), U=uv+vec2(0,px.y);
-  v += .5*vec2((outside(R)?c:texture(wav,R).r)-(outside(L)?c:texture(wav,L).r),
-               (outside(U)?c:texture(wav,U).r)-(outside(B)?c:texture(wav,B).r))/(px*size);
-  o = vec4(v,0,1);
+  o = vec4(v,1);
 }`,
 
   advect: `
 uniform sampler2D vel, push, jam; uniform float drag, fluid;
 // Sharper (Catmull-Rom) lookup: plain bilinear blurs small eddies away, which reads as gloop
-vec2 sharp(vec2 c){
-  vec2 p = c/px-.5, i = floor(p), f = p-i, s = vec2(0);
+vec3 sharp(vec2 c){
+  vec2 p = c/px-.5, i = floor(p), f = p-i; vec3 s = vec3(0);
   vec4 wx = vec4(f.x*(-.5+f.x*(1.-.5*f.x)), 1.+f.x*f.x*(-2.5+1.5*f.x), f.x*(.5+f.x*(2.-1.5*f.x)), f.x*f.x*(-.5+.5*f.x));
   vec4 wy = vec4(f.y*(-.5+f.y*(1.-.5*f.y)), 1.+f.y*f.y*(-2.5+1.5*f.y), f.y*(.5+f.y*(2.-1.5*f.y)), f.y*f.y*(-.5+.5*f.y));
-  for(int y=0;y<4;y++) for(int x=0;x<4;x++) s += wx[x]*wy[y]*texelFetch(vel,ivec2(i)+ivec2(x-1,y-1),0).xy;
+  for(int y=0;y<4;y++) for(int x=0;x<4;x++) s += wx[x]*wy[y]*texelFetch(vel,ivec2(i)+ivec2(x-1,y-1),0).xyz;
   return s;
 }
-float curl(vec2 d){ return abs(texture(jam,keep(uv+d*px)).a); }
-void main(){
-  vec2 pu = texture(push,uv).xy;
-  vec2 w = texture(vel,uv).xy + pu;
-  vec2 mid = keep(uv-.5*dt*w/size);
-  w = texture(vel,mid).xy + texture(push,mid).xy;
-  vec2 q = keep(uv-dt*w/size);
-  vec2 u = texture(vel,q).xy;
-  if(length(q-.5)*size.x < RIM-4.*px.x) u = mix(u,sharp(q),fluid);
+void main(){ ${FLOW}
+  vec3 pu = texture(push,uv).xyz, w = texture(vel,uv).xyz+pu;
+  vec2 mid = flowUV(normalize(n-.5*dt/R*w));
+  w = texture(vel,mid).xyz+texture(push,mid).xyz;
+  vec2 q = flowUV(normalize(n-dt/R*w));
+  vec3 u = texture(vel,q).xyz;
+  if(fluid>0.) u = mix(u,sharp(q),fluid);
   // Spin existing eddies back up so they curl instead of smearing out
-  vec2 g = vec2(curl(vec2(1,0))-curl(vec2(-1,0)), curl(vec2(0,1))-curl(vec2(0,-1)));
+  vec2 g = vec2(abs(texture(jam,nearby(s,p+X)).a)-abs(texture(jam,nearby(s,p-X)).a),
+                abs(texture(jam,nearby(s,p+Y)).a)-abs(texture(jam,nearby(s,p-Y)).a));
   g /= length(g)+.5;
   float spin = clamp(texture(jam,uv).a,-30.,30.);
-  u += dt*fluid*9.*px.x*spin*vec2(g.y,-g.x);
+  u += arrow(s,p,dt*fluid*9.*hp*lam*R*spin*vec2(g.y,-g.x));
   u += pu*dt*2.2;                       // lopsided pushes leave swirls behind
-  vec2 p = uv*size;                     // a faint, slow circulation
-  u += dt*.014*vec2(sin(p.y*6.+time*.21)+sin(p.y*11.-time*.13+p.x*3.),
-                    sin(p.x*7.-time*.17)+sin(p.x*10.+time*.19+p.y*4.));
-  o = vec4(u*exp(-drag*dt),0,1);
+  u += dt*.016*vec3(sin(n.y*3.1+time*.21)+sin(n.z*5.2-time*.13),   // a faint, slow circulation
+                    sin(n.z*3.4-time*.17)+sin(n.x*4.9+time*.19),
+                    sin(n.x*3.3+time*.15)+sin(n.y*5.4-time*.11));
+  o = vec4(flat3(n,u)*exp(-drag*dt),1);
 }`,
 
   // A finger dragging through: pull the fluid toward the pointer's velocity
   stir: `
-uniform sampler2D vel; uniform vec2 from, to, pv; uniform float rad;
-void main(){
-  vec2 u = texture(vel,uv).xy, p = uv*size, s = to-from;
-  float k = clamp(dot(p-from,s)/max(dot(s,s),1e-9),0.,1.);
-  float d = length(p-from-s*k)/rad;
-  o = vec4(mix(u,pv,exp(-d*d)*(1.-exp(-dt*45.))),0,1);
+uniform sampler2D vel; uniform vec3 from, to, pv; uniform float rad;
+void main(){ ${FLOW}
+  vec3 u = texture(vel,uv).xyz, seg = to-from;
+  float k = clamp(dot(n-from,seg)/max(dot(seg,seg),1e-9),0.,1.);
+  float d = length(n-normalize(from+seg*k))*R/rad;
+  o = vec4(mix(u,flat3(n,pv),exp(-d*d)*(1.-exp(-dt*45.))),1);
 }`,
 
   // r: how jammed, g: shear rate, b: upwelling, a: spin
   jam: `
 uniform sampler2D vel, push, jam; uniform float lo, hi, melt;
-vec2 V(vec2 d){ vec2 c=keep(uv+d*px); return texture(vel,c).xy+texture(push,c).xy; }
-void main(){
-  vec2 l=V(vec2(-1,0)), r=V(vec2(1,0)), b=V(vec2(0,-1)), t=V(vec2(0,1)), h=2.*px*size;
-  vec2 dx=(r-l)/h.x, dy=(t-b)/h.y;
-  float s = dx.y+dy.x, e = dx.x-dy.y;
-  float rate = sqrt(s*s+e*e);
-  vec2 c = V(vec2(0));
-  float j = texture(jam,keep(uv-dt*c/size)).r;
-  float goal = smoothstep(lo,hi,rate);
+vec2 V(float s, vec2 q){ vec2 c=nearby(s,q); return comps(s,q,texture(vel,c).xyz+texture(push,c).xyz); }
+vec2 U(float s, vec2 q){ return comps(s,q,texture(push,nearby(s,q)).xyz)*lamAt(q); }
+void main(){ ${FLOW}
+  vec2 l=V(s,p-X), r=V(s,p+X), b=V(s,p-Y), t=V(s,p+Y);
+  float ll=lamAt(p-X), lr=lamAt(p+X), lb=lamAt(p-Y), lt=lamAt(p+Y), h=2.*hp*R;
+  vec2 dx=(r/lr-l/ll)/h, dy=(t/lt-b/lb)/h;     // divided by lam, a rigid turn has no shear
+  float rate = length(vec2(dx.y+dy.x,dx.x-dy.y));
+  vec3 c = texture(vel,uv).xyz+texture(push,uv).xyz;
+  float j = texture(jam,flowUV(normalize(n-dt/R*c))).r, goal = smoothstep(lo,hi,rate);
   j = goal>j ? mix(j,goal,1.-exp(-dt*28.)) : max(goal,j*exp(-dt*melt));
-  vec2 pl=texture(push,keep(uv-vec2(px.x,0))).xy, pr=texture(push,keep(uv+vec2(px.x,0))).xy;
-  vec2 pb=texture(push,keep(uv-vec2(0,px.y))).xy, pt=texture(push,keep(uv+vec2(0,px.y))).xy;
-  o = vec4(j, rate, (pr.x-pl.x)/h.x+(pt.y-pb.y)/h.y, dx.y-dy.x);
+  float up = (U(s,p+X).x-U(s,p-X).x+U(s,p+Y).y-U(s,p-Y).y)/(h*lam*lam);
+  float spin = (r.y*lr-l.y*ll-t.x*lt+b.x*lb)/(h*lam*lam);
+  o = vec4(j,rate,up,spin);
 }`,
 
   // Implicit viscosity that varies from place to place (one Jacobi step)
   viscous: `
 uniform sampler2D vel, vel0, jam; uniform float thin, thick;
-float N(vec2 d){ return thin+thick*texture(jam,uv+d*px).r; }
-void main(){
-  if(outside(uv)){ o=vec4(0); return; }
-  vec2 h = px*size; float a = dt/(h.x*h.y), c = N(vec2(0));
-  float l=.5*a*(c+N(vec2(-1,0))), r=.5*a*(c+N(vec2(1,0))), b=.5*a*(c+N(vec2(0,-1))), t=.5*a*(c+N(vec2(0,1)));
-  if(outside(uv-vec2(px.x,0))) l=0.; if(outside(uv+vec2(px.x,0))) r=0.;   // slippery rim
-  if(outside(uv-vec2(0,px.y))) b=0.; if(outside(uv+vec2(0,px.y))) t=0.;
-  vec2 s = l*texture(vel,uv-vec2(px.x,0)).xy + r*texture(vel,uv+vec2(px.x,0)).xy
-         + b*texture(vel,uv-vec2(0,px.y)).xy + t*texture(vel,uv+vec2(0,px.y)).xy;
-  o = vec4((texture(vel0,uv).xy+s)/(1.+l+r+b+t),0,1);
+void main(){ ${FLOW}
+  vec2 L=nearby(s,p-X), Q=nearby(s,p+X), B=nearby(s,p-Y), U=nearby(s,p+Y);
+  float h = hp*lam*R, a = .5*dt/(h*h), c = texture(jam,uv).r;
+  vec4 k = a*(2.*thin+thick*(c+vec4(texture(jam,L).r,texture(jam,Q).r,texture(jam,B).r,texture(jam,U).r)));
+  vec3 sum = k.x*texture(vel,L).xyz+k.y*texture(vel,Q).xyz+k.z*texture(vel,B).xyz+k.w*texture(vel,U).xyz;
+  o = vec4(flat3(n,(texture(vel0,uv).xyz+sum)/(1.+k.x+k.y+k.z+k.w)),1);
 }`,
 
   diverge: `
 uniform sampler2D vel;
-void main(){
-  if(outside(uv)){ o=vec4(0); return; }
-  vec2 c = texture(vel,uv).xy;
-  float l=texture(vel,uv-vec2(px.x,0)).x, r=texture(vel,uv+vec2(px.x,0)).x;
-  float b=texture(vel,uv-vec2(0,px.y)).y, t=texture(vel,uv+vec2(0,px.y)).y;
-  if(outside(uv-vec2(px.x,0))) l=-c.x; if(outside(uv+vec2(px.x,0))) r=-c.x;
-  if(outside(uv-vec2(0,px.y))) b=-c.y; if(outside(uv+vec2(0,px.y))) t=-c.y;
-  o = vec4(.5*(r-l+t-b),0,0,1);
+vec2 V(float s, vec2 q){ return comps(s,q,texture(vel,nearby(s,q)).xyz)*lamAt(q); }
+void main(){ ${FLOW}
+  o = vec4(.5*(V(s,p+X).x-V(s,p-X).x+V(s,p+Y).y-V(s,p-Y).y),0,0,1);
 }`,
 
   pressure: `
 uniform sampler2D prs, div;
-void main(){
-  if(outside(uv)){ o=vec4(0); return; }
-  float c=texture(prs,uv).r, sum=-texture(div,uv).r;
-  vec2 q;
-  q=uv-vec2(px.x,0); sum+=outside(q)?c:texture(prs,q).r;
-  q=uv+vec2(px.x,0); sum+=outside(q)?c:texture(prs,q).r;
-  q=uv-vec2(0,px.y); sum+=outside(q)?c:texture(prs,q).r;
-  q=uv+vec2(0,px.y); sum+=outside(q)?c:texture(prs,q).r;
-  o = vec4(.25*sum,0,0,1);
+void main(){ ${FLOW}
+  o = vec4(.25*(texture(prs,nearby(s,p-X)).r+texture(prs,nearby(s,p+X)).r
+    +texture(prs,nearby(s,p-Y)).r+texture(prs,nearby(s,p+Y)).r-texture(div,uv).r),0,0,1);
 }`,
 
   project: `
 uniform sampler2D vel, prs;
-float Q(vec2 d, float c){ vec2 q=uv+d*px; return outside(q) ? c : texture(prs,q).r; }
-void main(){
-  if(outside(uv)){ o=vec4(0); return; }
-  float c = texture(prs,uv).r;
-  vec2 u = texture(vel,uv).xy-.5*vec2(Q(vec2(1,0),c)-Q(vec2(-1,0),c), Q(vec2(0,1),c)-Q(vec2(0,-1),c));
-  vec2 m = (uv-.5)*size; float r = length(m)+1e-5; m /= r;
-  if(r > RIM-1.6*px.x*size.x) u -= m*max(dot(u,m),0.);
-  o = vec4(clamp(u,-6.,6.),0,1);
+void main(){ ${FLOW}
+  vec2 g = .5/lam*vec2(texture(prs,nearby(s,p+X)).r-texture(prs,nearby(s,p-X)).r,
+                       texture(prs,nearby(s,p+Y)).r-texture(prs,nearby(s,p-Y)).r);
+  o = vec4(clamp(texture(vel,uv).xyz-arrow(s,p,g),-6.,6.),1);
 }`,
 
-  // r: heat, b: marbling carried by the flow, a: jam
+  // r: heat, g: marbling carried by the flow
   heat: `
-uniform sampler2D st, vel, push, jam, wav; uniform vec2 hpx; uniform float cooling;
-vec2 g2(vec2 p){ p=fract(p*vec2(.1031,.1030)); float k=dot(p,p.yx+33.33); p+=k; float a=fract((p.x+p.y)*p.x)*6.2831853; return vec2(cos(a),sin(a)); }
-float gn(vec2 p){
-  vec2 i=floor(p), f=p-i, w=f*f*f*(f*(f*6.-15.)+10.);
-  return mix(mix(dot(g2(i),f),dot(g2(i+vec2(1,0)),f-vec2(1,0)),w.x),
-             mix(dot(g2(i+vec2(0,1)),f-vec2(0,1)),dot(g2(i+1.),f-1.),w.x),w.y);
+uniform sampler2D st, vel, push, jam; uniform float cooling, blur;
+float h3(vec3 p){ p=fract(p*.1031); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
+float noise(vec3 p){
+  vec3 i=floor(p), f=p-i, w=f*f*(3.-2.*f); vec2 e=vec2(0,1);
+  return mix(mix(mix(h3(i),h3(i+e.yxx),w.x),mix(h3(i+e.xyx),h3(i+e.yyx),w.x),w.y),
+             mix(mix(h3(i+e.xxy),h3(i+e.yxy),w.x),mix(h3(i+e.xyy),h3(i+e.yyy),w.x),w.y),w.z)*2.-1.;
 }
 void main(){
-  if(outside(uv)){ o=texture(st,keep(uv)); return; }
-  vec2 w = texture(vel,uv).xy+texture(push,uv).xy;
-  vec2 mid = keep(uv-.5*dt*w/size);
-  w = texture(vel,mid).xy+texture(push,mid).xy;
-  vec2 q = keep(uv-dt*w/size);
-  vec4 s = texture(st,q);
-  vec4 nb = .25*(texture(st,q+vec2(hpx.x,0))+texture(st,q-vec2(hpx.x,0))+texture(st,q+vec2(0,hpx.y))+texture(st,q-vec2(0,hpx.y)));
-  float T = mix(s.r,nb.r,1.-exp(-dt*9.));
-  vec3 j = texture(jam,uv).rgb;
+  float s; vec2 p; chart(EH,s,p);
+  if(dot(p,p) > EH*EH){ o=vec4(0); return; }
+  vec3 n = heatDir(s,p);
+  vec2 here = flowUV(n);
+  vec3 w = texture(vel,here).xyz+texture(push,here).xyz;
+  vec2 mid = flowUV(normalize(n-.5*dt/R*w));
+  w = texture(vel,mid).xyz+texture(push,mid).xyz;
+  vec3 q = normalize(n-dt/R*w);
+  vec3 t1 = normalize(cross(q,abs(q.z)<.8 ? vec3(0,0,1) : vec3(1,0,0)))*blur, t2 = cross(q,t1);
+  vec2 c = texture(st,heatUV(q)).rg;
+  float around = .25*(texture(st,heatUV(normalize(q+t1))).r+texture(st,heatUV(normalize(q-t1))).r
+                     +texture(st,heatUV(normalize(q+t2))).r+texture(st,heatUV(normalize(q-t2))).r);
+  float T = mix(c.r,around,1.-exp(-dt*9.));
+  vec3 j = texture(jam,here).rgb;
 
   float dep = .045*j.g+.0055*j.g*j.g + .42*8.*(1.-exp(-max(j.b,0.)/8.)) + .55*length(w);
-  float crest = texture(wav,uv).g;
-  dep += 16.*crest*crest;                // echoes glow where they pile up
-  dep = max(dep-.5,0.);                  // idle ripples don't warm the dish, so rest stays purple
-  dep *= clamp(1.+1.1*s.b,.35,1.9);     // marbling heats unevenly, which gives the hot parts texture
-  vec2 p = uv*size;
+  dep = max(dep-.5,0.);                  // idle drift doesn't warm the marble, so rest stays purple
+  dep *= clamp(1.+1.1*c.g,.35,1.9);      // marbling heats unevenly, which gives the hot parts texture
   T += dt*min(dep,22.)*max(0.,1.-T/1.9);
   T -= dt*cooling*T*(.5+.75*T);
 
-  float grain = gn(p*13.+vec2(time*.05,-time*.03)) + .6*gn(p*29.-time*.04) + .4*gn(p*63.+7.);
-  o = vec4(max(T,0.), 0., mix(s.b,grain,1.-exp(-dt*.38)), j.r);
+  float grain = .5*noise(n*R*17.+time*.05)+.3*noise(n*R*43.-time*.04);
+  o = vec4(max(T,0.), mix(c.g,grain,1.-exp(-dt*.38)), 0, 1);
 }`,
 
   show: `
-uniform sampler2D st, wav;
+uniform sampler2D st;
 const vec3 pal[9]=vec3[9](vec3(.012,.004,.06),vec3(.075,.025,.25),vec3(.27,.035,.49),vec3(.56,.06,.53),
   vec3(.84,.13,.34),vec3(.965,.36,.09),vec3(.995,.66,.07),vec3(1.,.92,.45),vec3(1.));
 vec3 ramp(float t){ t=clamp(t,0.,1.)*8.; int i=int(min(t,7.)); return mix(pal[i],pal[i+1],t-float(i)); }
 float dither(vec2 p){ return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)))); }
 void main(){
-  vec2 uv = .5+(uv-.5)*2.*RIM;           // the rim meets the edge of the canvas
-  vec4 s = texture(st,uv);
-  float T = s.r;
-  float t = .175 + .84*(1.-exp(-1.5*T)) + s.b*(.07+.05*T)*(1.-.5*T) + clamp(texture(wav,keep(uv)).g*.42,-.10,.22);
-  vec3 c = ramp(t);
-  float edge = length(uv-.5)/RIM; c *= 1.-.4*pow(edge,30.);
-  o = vec4(c+(dither(gl_FragCoord.xy)-.5)/255.,1);
+  vec2 v = uv*2.-1.; v *= min(1.,.9995/max(length(v),1e-5));
+  vec3 n = vec3(v,sqrt(1.-dot(v,v)));    // the near side of the marble, seen straight on
+  vec2 c = texture(st,heatUV(n)).rg;
+  float T = c.r;
+  float t = .175 + .84*(1.-exp(-1.5*T)) + c.g*(.07+.05*T)*(1.-.5*T);
+  vec3 col = ramp(t)*mix(.5,1.,smoothstep(0.,.55,n.z));
+  o = vec4(col+(dither(gl_FragCoord.xy)-.5)/255.,1);
 }`,
 };
 
@@ -313,7 +292,6 @@ void main(){
 const canvas = document.getElementById('c');
 const gl = canvas.getContext('webgl2', {alpha:false, antialias:false, depth:false, stencil:false, powerPreference:'high-performance'});
 const fail = () => { document.getElementById('msg').hidden = false; document.getElementById('ui').style.display = 'none'; canvas.style.display = 'none'; };
-const size = [1,1];
 let P, T, sim, heatN, quality = 1, ready = false;
 
 function compile(type, src){
@@ -365,11 +343,12 @@ function run(name, out, vals = {}){
     else if(type === gl.INT) gl.uniform1i(loc, v);
     else if(type === gl.FLOAT) gl.uniform1f(loc, v);
     else if(type === gl.FLOAT_VEC2) gl.uniform2fv(loc, v);
+    else if(type === gl.FLOAT_VEC3) gl.uniform3fv(loc, v);
     else if(type === gl.FLOAT_VEC4) gl.uniform4fv(loc, v);
   }
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 }
-const common = {px:[1,1], hpx:[1,1], size, dt:0, time:0};
+const common = {px:[1,1], hp:1, blur:1, dt:0, time:0};
 
 function init(){
   if(!gl || !(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'))) return fail();
@@ -378,18 +357,19 @@ function init(){
   T = null; ready = true;
   resize();
   if(CFG.simmer) for(let i=0;i<14;i++) bloom(Math.random()*1.2);
-  for(let i=0;i<90;i++) step(1/45);       // start already warm
+  for(let i=0;i<30;i++) step(1/15);       // start already warm
 }
 function resize(){
   if(!ready) return;
   canvas.width = canvas.height = Math.round((canvas.clientWidth||1)*Math.min(devicePixelRatio||1, 2));
-    const dim = n => size.map(s => Math.max(16, Math.round(s*n*quality)));
+  const dim = n => { const h = Math.max(32, Math.round(n*quality)); return [2*h, h]; };
   sim = dim(CFG.simCells); heatN = dim(CFG.heatCells);
-  common.px = sim.map(n => 1/n); common.hpx = heatN.map(n => 1/n);
+  common.px = sim.map(n => 1/n); common.hp = 2*FLOW_EDGE/sim[1];
+  common.blur = 2*Math.SQRT2*HEAT_EDGE/heatN[1];     // one heat texel, as an angle
   const old = T;
-  T = {vel:pair(...sim), prs:pair(...sim), jam:pair(...sim), wav:pair(...sim), div:target(...sim), push:target(...sim), base:target(...sim), st:pair(...heatN)};
+  T = {vel:pair(...sim), prs:pair(...sim), jam:pair(...sim), div:target(...sim), push:target(...sim), base:target(...sim), st:pair(...heatN)};
   if(old){
-    for(const k of ['vel','jam','wav','st']) run('copy', T[k].a, {a:old[k].a});
+    for(const k of ['vel','jam','st']) run('copy', T[k].a, {a:old[k].a});
     Object.values(old).forEach(free);
   }
 }
@@ -401,76 +381,77 @@ const rnd = (a, b) => a+Math.random()*(b-a);
 const calm = matchMedia('(prefers-reduced-motion:reduce)');
 const events = [];
 let now = 0, nextBloom = .5;
-let kicks = [];                        // impulses waiting to join the ripples
-const kick = (x, y, amp, w) => { if(kicks.length < MAX_KICKS*4) kicks.push(x, y, amp, w); };
-// Nearest point inside the dish
-const inDish = (x, y, m = .47) => { const dx=x-.5, dy=y-.5, k=Math.min(1, m/(Math.hypot(dx,dy)||1)); return [.5+dx*k, .5+dy*k]; };
+// Points on the marble are unit vectors, with z toward the viewer
+const unit = v => { const l = Math.hypot(...v) || 1; return v.map(c => c/l); };
+const anywhere = () => { const z = rnd(-1,1), a = rnd(0,6.2832), r = Math.sqrt(1-z*z); return [r*Math.cos(a), r*Math.sin(a), z]; };
 // The simmer favors a few hot spots that wander, like the uneven base of a pan
-const spots = Array.from({length:5}, () => ({a:rnd(0,6.28), b:rnd(0,6.28), s:rnd(.04,.11), t:rnd(.05,.12)}));
+const spots = Array.from({length:9}, () => ({d:anywhere(), axis:anywhere(), turn:rnd(.05,.12)}));
 
 function add(e){ if(events.length < MAX_EVENTS-8) events.push({age:0, delay:0, lobes:.5, ph:rnd(0,6.28), ...e}); }
 
 function bloom(delay = 0){
-  const a = rnd(0,6.28), d = .46*Math.sqrt(Math.random());
-  let x = .5+d*Math.cos(a), y = .5+d*Math.sin(a);
+  let d = anywhere();
   if(Math.random() < .5){
-    const s = spots[Math.floor(rnd(0,spots.length))];
-    x = .5+.36*Math.sin(s.a+now*s.s)+rnd(-.09,.09);
-    y = .5+.36*Math.sin(s.b+now*s.t)+rnd(-.09,.09);
-    [x, y] = inDish(x, y);
+    const s = spots[Math.floor(rnd(0,spots.length))], a = now*s.turn;
+    d = unit(s.d.map((c, i) => c*Math.cos(a)+s.axis[i]*Math.sin(a)+rnd(-.17,.17)));
   }
   const R = .016+.082*Math.random()**2.4;
-  add({kind:'bloom', x, y, R, delay, life:rnd(.55,1.1)+R*11, amp:rnd(.75,1.35)*(.035+R*1.35), lobes:rnd(.3,.8), pops:R<.05 && Math.random()<.45});
+  add({kind:'bloom', d, R, delay, life:rnd(.55,1.1)+R*11, amp:rnd(.75,1.35)*(.035+R*1.35), lobes:rnd(.3,.8), pops:R<.05 && Math.random()<.45});
 }
-function shock(x, y, power, delay = 0, fingers = .08){
-  add({kind:'shock', x, y, delay, life:1.3, amp:power, reach:.07+.11*power, lobes:.14+.5*fingers, fingers});
+function shock(d, power){
+  add({kind:'shock', d, life:1.3, amp:power, reach:.07+.11*power, lobes:.18});
 }
-const eA = new Float32Array(MAX_EVENTS*4), eB = new Float32Array(MAX_EVENTS*4), kickArr = new Float32Array(MAX_KICKS*4);
+const eA = new Float32Array(MAX_EVENTS*4), eB = new Float32Array(MAX_EVENTS*4);
 function gather(dt){
-  const rate = CFG.simmer*(calm.matches ? .35 : 1);
+  const rate = 2*CFG.simmer*(calm.matches ? .35 : 1);      // half of them land out of sight
   nextBloom -= dt*rate;
   while(nextBloom <= 0){ bloom(); nextBloom += -Math.log(1-Math.random()); }
 
   let n = 0;
-  const put = (x, y, r, w, amp, lobes, ph, fingers = 0) => {
-    if(n < MAX_EVENTS){ eA.set([x,y,r,w], n*4); eB.set([amp,lobes,ph,fingers], n*4); n++; }
+  const put = (d, r, w, amp, lobes, ph) => {
+    if(n < MAX_EVENTS){ eA.set([...d,r], n*4); eB.set([amp,lobes,ph,w], n*4); n++; }
   };
   for(let i=events.length-1; i>=0; i--){
     const e = events[i];
     if((e.delay -= dt) > 0) continue;
-    if(e.kind === 'shock' && !e.age) kick(e.x, e.y, (e.amp < .3 ? .022 : .05)*e.amp, .02+.014*e.amp);
     e.age += dt;
     const k = e.age/e.life;
     if(k >= 1){
       events.splice(i, 1);
-      if(e.pops) add({kind:'shock', x:e.x, y:e.y, life:.5, amp:.26, reach:.035, lobes:.2});
+      if(e.pops) add({kind:'shock', d:e.d, life:.5, amp:.26, reach:.035, lobes:.2});
       continue;
     }
     if(e.kind === 'bloom'){
       const env = Math.sin(Math.PI*k**.6)**2;
-      put(e.x, e.y, e.R*(.45+.5*k), e.R*.6, e.amp*env, e.lobes, e.ph+k*.8, e.fingers);
+      put(e.d, e.R*(.45+.5*k), e.R*.6, e.amp*env, e.lobes, e.ph+k*.8);
     } else {
       const grow = 1-Math.exp(-3.2*e.age);
-      put(e.x, e.y, e.reach*grow, .012+.16*e.reach+.02*grow, e.amp*Math.exp(-4.2*e.age)*(1-k), e.lobes, e.ph, e.fingers);
+      put(e.d, e.reach*grow, .012+.16*e.reach+.02*grow, e.amp*Math.exp(-4.2*e.age)*(1-k), e.lobes, e.ph);
     }
   }
   return n;
 }
 
 const pointers = new Map();
-const at = e => { const r = canvas.getBoundingClientRect(); return inDish(.5+((e.clientX-r.left)/r.width-.5)*2*RIM, .5+(.5-(e.clientY-r.top)/r.height)*2*RIM, .485); };
+// The point on the near side under the pointer, stopping just short of the edge
+const at = e => {
+  const b = canvas.getBoundingClientRect();
+  let x = (e.clientX-b.left)/b.width*2-1, y = 1-(e.clientY-b.top)/b.height*2;
+  const k = Math.min(1, .985/(Math.hypot(x,y)||1)); x *= k; y *= k;
+  return [x, y, Math.sqrt(1-x*x-y*y)];
+};
 // A mouse or hovering pen stirs just by moving; a finger stirs while it touches.
 // Pressing pokes the fluid either way.
 const track = e => {
-  const [x, y] = at(e), p = pointers.get(e.pointerId);
-  if(p){ p.x = x; p.y = y; }
-  else pointers.set(e.pointerId, {x, y, px:x, py:y, vx:0, vy:0});
-  return [x, y];
+  const d = at(e), p = pointers.get(e.pointerId);
+  if(p) p.d = d;
+  else pointers.set(e.pointerId, {d, was:d, v:[0,0,0], sp:0});
+  return d;
 };
 canvas.addEventListener('pointerdown', e => {
   if(e.button) return;
   try { canvas.setPointerCapture(e.pointerId); } catch {}
-  shock(...track(e), .62);
+  shock(track(e), .62);
 });
 canvas.addEventListener('pointermove', e => { if(e.pointerType !== 'touch' || pointers.has(e.pointerId)) track(e); });
 canvas.addEventListener('pointerup', e => { if(e.pointerType === 'touch') pointers.delete(e.pointerId); });
@@ -486,29 +467,21 @@ function step(dt){
 
   for(const p of pointers.values()){
     const k = 1-Math.exp(-dt*40);
-    p.vx += ((p.x-p.px)/dt-p.vx)*k; p.vy += ((p.y-p.py)/dt-p.vy)*k;
-    const sp = Math.hypot(p.vx, p.vy), cap = Math.min(1, 4.5/(sp||1));
-    p.vx *= cap; p.vy *= cap;
-    // Fast strokes outrun their own ripples and throw a bow wave; sudden stops slap
-    const v1 = Math.min(sp, 4.5), slap = Math.max(0, (p.sp||0)-v1);
-    if(v1 > .3 || slap > .3) kick(p.x, p.y, Math.min(.012, .15*dt*v1+.003*slap), .022);
-    p.sp = v1;
+    p.v = p.v.map((v, i) => v+((p.d[i]-p.was[i])*RADIUS/dt-v)*k);
+    const sp = Math.hypot(...p.v), cap = Math.min(1, 4.5/(sp||1));
+    p.v = p.v.map(v => v*cap);
+    p.sp = sp;
   }
   const n = gather(dt);
 
-  const {vel, prs, jam, st, wav, push, base, div} = T;
-  // Ripples outrun the grid, so they take several small steps per frame
-  const sub = Math.ceil(CFG.waveSpeed*dt*sim[0]/.55), nk = kicks.length/4;
-  if(nk) kickArr.set(kicks);
-  kicks = [];
-  for(let i=0;i<sub;i++){ run('wave', wav.b, {wav:wav.a, dt:dt/sub, speed:CFG.waveSpeed, fade:CFG.waveFade, nk:i ? 0 : nk, kicks:kickArr}); wav.swap(); }
-  run('push', push, {n, ea:eA, eb:eB, wav:wav.a});
+  const {vel, prs, jam, st, push, base, div} = T;
+  run('push', push, {n_:n, ea:eA, eb:eB});
   run('advect', vel.b, {vel:vel.a, push, jam:jam.a, fluid:CFG.fluidity, drag:CFG.drag*.08**CFG.fluidity}); vel.swap();
   for(const p of pointers.values()){
-    if(Math.hypot(p.vx, p.vy) > .005){
-      run('stir', vel.b, {vel:vel.a, from:[p.px,p.py], to:[p.x,p.y], pv:[p.vx,p.vy], rad:CFG.stirRadius}); vel.swap();
+    if(p.sp > .005){
+      run('stir', vel.b, {vel:vel.a, from:p.was, to:p.d, pv:p.v, rad:CFG.stirRadius}); vel.swap();
     }
-    p.px = p.x; p.py = p.y;
+    p.was = p.d;
   }
   run('jam', jam.b, {vel:vel.a, push, jam:jam.a, lo:CFG.jamFrom, hi:CFG.jamTo, melt:CFG.jamMelt}); jam.swap();
   run('copy', base, {a:vel.a});
@@ -516,7 +489,7 @@ function step(dt){
   run('diverge', div, {vel:vel.a});
   for(let i=0;i<CFG.pressureIters;i++){ run('pressure', prs.b, {prs:prs.a, div}); prs.swap(); }
   run('project', vel.b, {vel:vel.a, prs:prs.a}); vel.swap();
-  run('heat', st.b, {st:st.a, vel:vel.a, push, jam:jam.a, wav:wav.a, cooling:CFG.cooling}); st.swap();
+  run('heat', st.b, {st:st.a, vel:vel.a, push, jam:jam.a, cooling:CFG.cooling}); st.swap();
 }
 
 // ---------------------------------------------------------------------------
@@ -556,7 +529,7 @@ function frame(t){
   const real = (t-last)/1000; last = t;
   if(real <= 0) return;
   step(Math.min(real, 1/30));
-  run('show', null, {st:T.st.a, wav:T.wav.a});
+  run('show', null, {st:T.st.a});
   if(real < .25 && ++frames > 60){
     slow = slow*.97+(real > .026 ? .03 : 0);
     if(slow > .6 && quality > .45){ quality *= .75; slow = 0; frames = 0; resize(); }
