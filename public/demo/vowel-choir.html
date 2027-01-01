@@ -612,6 +612,10 @@
         }
         // A long press is a held note, not a menu
         $('inputs').addEventListener('contextmenu', (event) => event.preventDefault());
+        // Android pulses the phone on a long press, unless the touch is claimed at the start
+        for (const area of [$('phrases'), keys, pad]) {
+            area.addEventListener('touchstart', (event) => event.preventDefault(), { passive: false });
+        }
 
         // ---------- The phrases ----------
 
