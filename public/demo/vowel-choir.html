@@ -288,28 +288,29 @@
             r: [[0.08, [350, 1100, 1500], 0.6, 0, 0, 2000]],
         };
 
+        // Each phrase holds one pitch, in semitones from the grid's lowest note.
         // Each syllable: seconds, consonants, vowels, consonants
         const PHRASES = [
             {
-                text: 'Systems online', code: 'Digit5', syllables: [
+                text: 'Systems online', code: 'Digit5', semitone: 0, syllables: [ // G2
                     [0.28, 's', 'bit', 's'], [0.32, 't', 'but', 'm z'],
                     [0.26, '', 'bot', 'n'], [0.5, 'l', 'bot bit', 'n'],
                 ],
             },
             {
-                text: 'Data loading', code: 'Digit6', syllables: [
+                text: 'Data loading', code: 'Digit6', semitone: -3, syllables: [ // E2
                     [0.28, 'd', 'bet bit', ''], [0.24, 'd', 'but', ''],
                     [0.32, 'l', 'bought book', ''], [0.42, 'd', 'bit', 'ng'],
                 ],
             },
             {
-                text: 'Access granted', code: 'Digit7', syllables: [
+                text: 'Access granted', code: 'Digit7', semitone: 2, syllables: [ // A2
                     [0.28, '', 'bat', 'k'], [0.34, 's', 'bet', 's'],
                     [0.36, 'g r', 'bat', 'n'], [0.4, 't', 'bit', 'd'],
                 ],
             },
             {
-                text: 'Pattern detected', code: 'Digit8', syllables: [
+                text: 'Pattern detected', code: 'Digit8', semitone: -5, syllables: [ // D2
                     [0.24, 'p', 'bat', ''], [0.28, 'd', 'bird', 'n'],
                     [0.2, 'd', 'bit', ''], [0.34, 't', 'bet', 'k'], [0.4, 't', 'bit', 'd'],
                 ],
@@ -317,7 +318,6 @@
         ];
 
         const LEVEL = 0.1; // per voice
-        const SPEECH_HZ = 98; // G2, the root of the choir's scale
         const SPEECH_LEVEL = 0.16;
         const HISS_LEVEL = 0.35;
         const RELEASE = 0.12; // seconds, a time constant
@@ -470,7 +470,7 @@
         }
 
         let noiseBuffer;
-        function startSpeech(syllables) {
+        function startSpeech({ semitone, syllables }) {
             const { moments, duration } = compose(syllables);
             if (!noiseBuffer) {
                 noiseBuffer = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
@@ -482,7 +482,7 @@
                 new BiquadFilterNode(ctx, { type: 'lowpass', frequency, Q: peakDb(frequency, BANDWIDTHS[i]) }));
             formants.reduce((a, b) => a.connect(b)).connect(fade).connect(compressor); // no echo on speech
 
-            const cords = new OscillatorNode(ctx, { type: 'sawtooth', frequency: SPEECH_HZ });
+            const cords = new OscillatorNode(ctx, { type: 'sawtooth', frequency: GRID_LOWEST_HZ * 2 ** (semitone / 12) });
             const noise = new AudioBufferSourceNode(ctx, { buffer: noiseBuffer, loop: true });
             const voice = new GainNode(ctx, { gain: 0 });
             const breath = new GainNode(ctx, { gain: 0 });
@@ -620,7 +620,7 @@
         function speak(holder, phrase) {
             hush(holder);
             openAudio();
-            speaking.set(holder, { phrase, speech: startSpeech(PHRASES[phrase].syllables) });
+            speaking.set(holder, { phrase, speech: startSpeech(PHRASES[phrase]) });
             showPhrases();
             startScope();
         }
@@ -758,7 +758,7 @@
         // ---------- The oscilloscope ----------
 
         const SCOPE_SECONDS = 0.025;
-        const SEARCH_SECONDS = 0.0125; // just over one cycle of the lowest note, 82 Hz
+        const SEARCH_SECONDS = 0.014; // just over one cycle of the lowest pitch, 73 Hz
         let scopeFrame = 0;
 
         function drawScope() {
