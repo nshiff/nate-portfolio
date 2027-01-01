@@ -121,6 +121,24 @@
             gap: 6px;
         }
 
+        #phrases {
+            grid-column: 1 / -1;
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 6px;
+        }
+
+        #phrases button {
+            height: 52px;
+            line-height: 1.2;
+        }
+
+        @media (max-width: 639px) {
+            #phrases button {
+                font-size: 13px;
+            }
+        }
+
         button {
             min-width: 0;
             min-height: 0;
@@ -193,6 +211,7 @@
 
 <body>
     <div id="inputs">
+        <div id="phrases" role="group" aria-label="Spoken phrases, hold to play"></div>
         <div id="keys" role="group" aria-label="Keys, lowest note at the bottom"></div>
         <svg id="pad" viewBox="0 0 400 330" tabindex="0" role="application"
             aria-label="Vowel map. Drag, or use the arrow keys, to change the vowel being sung.">
@@ -213,6 +232,7 @@
 
     <script>
         // Each held key has its own voice, and the map is the one mouth they all share.
+        // The phrase buttons speak with mouths of their own.
         // The voice is the one in vowel-synthesis.html, which explains it in more depth.
 
         // Average F1, F2, F3 in Hz for adult male American speakers: Peterson & Barney, 1952
@@ -254,7 +274,54 @@
         KEY_CODES.push('Space');
         NOTES.push({ name: 'E2', hz: GRID_LOWEST_HZ * 2 ** (-3 / 12), hint: 'space', wide: true });
 
+        // Each consonant is a list of moments: [seconds, resonances, voice, breath through the mouth, hiss, hiss Hz]
+        const CONSONANTS = {
+            d: [[0.05, [250, 1700, 2600], 0.08, 0, 0, 4000], [0.015, [300, 1700, 2600], 0.2, 0, 0.35, 4000]],
+            g: [[0.05, [250, 1900, 2200], 0.08, 0, 0, 2000], [0.02, [300, 1900, 2200], 0.2, 0, 0.35, 2000]],
+            t: [[0.06, [350, 1700, 2600], 0, 0, 0, 4500], [0.03, [350, 1700, 2600], 0, 0.1, 0.5, 4500]],
+            k: [[0.06, [350, 1800, 2300], 0, 0, 0, 1900], [0.04, [350, 1800, 2300], 0, 0.2, 0.5, 1900]],
+            p: [[0.06, [350, 900, 2200], 0, 0, 0, 900], [0.03, [350, 900, 2200], 0, 0.2, 0.3, 900]],
+            s: [[0.12, [350, 1700, 2600], 0, 0, 0.45, 6000]],
+            z: [[0.09, [300, 1700, 2600], 0.3, 0, 0.25, 6000]],
+            m: [[0.08, [250, 1000, 2200], 0.4, 0, 0, 2000]],
+            n: [[0.08, [250, 1600, 2600], 0.4, 0, 0, 2000]],
+            ng: [[0.08, [250, 2000, 2300], 0.4, 0, 0, 2000]],
+            l: [[0.07, [350, 1050, 2800], 0.6, 0, 0, 2000]],
+            r: [[0.08, [350, 1100, 1500], 0.6, 0, 0, 2000]],
+        };
+
+        // Each syllable: semitones above the grid's lowest note, seconds, consonants, vowels, consonants.
+        // The pitches stay on the choir's scale, so a phrase fits over any chord.
+        const PHRASES = [
+            {
+                text: 'Systems online', code: 'Digit5', syllables: [
+                    [7, 0.28, 's', 'bit', 's'], [7, 0.32, 't', 'but', 'm z'],
+                    [4, 0.26, '', 'bot', 'n'], [0, 0.5, 'l', 'bot bit', 'n'],
+                ],
+            },
+            {
+                text: 'Data loading', code: 'Digit6', syllables: [
+                    [4, 0.28, 'd', 'bet bit', ''], [4, 0.24, 'd', 'but', ''],
+                    [7, 0.32, 'l', 'bought book', ''], [2, 0.42, 'd', 'bit', 'ng'],
+                ],
+            },
+            {
+                text: 'Access granted', code: 'Digit7', syllables: [
+                    [7, 0.28, '', 'bat', 'k'], [4, 0.34, 's', 'bet', 's'],
+                    [4, 0.36, 'g r', 'bat', 'n'], [0, 0.4, 't', 'bit', 'd'],
+                ],
+            },
+            {
+                text: 'Pattern detected', code: 'Digit8', syllables: [
+                    [4, 0.24, 'p', 'bat', ''], [4, 0.28, 'd', 'bird', 'n'],
+                    [2, 0.2, 'd', 'bit', ''], [7, 0.34, 't', 'bet', 'k'], [0, 0.4, 't', 'bit', 'd'],
+                ],
+            },
+        ];
+
         const LEVEL = 0.1; // per voice
+        const SPEECH_LEVEL = 0.16;
+        const HISS_LEVEL = 0.35;
         const RELEASE = 0.12; // seconds, a time constant
 
         const $ = (id) => document.getElementById(id);
@@ -276,6 +343,9 @@
             return sum / total;
         }
 
+        // Web Audio takes a lowpass filter's Q in decibels
+        const peakDb = (hz, bandwidth) => 20 * Math.log10(hz / bandwidth);
+
         /** The five filter settings for a note at the current vowel. */
         function resonances(hz) {
             const [f1, f2] = mouth;
@@ -284,7 +354,7 @@
             return formants.map((frequency, i) => {
                 // High notes have few harmonics, and one landing on a narrow peak would shout
                 const bandwidth = Math.max(BANDWIDTHS[i], hz * 0.35);
-                return { frequency, Q: 20 * Math.log10(frequency / bandwidth) }; // Q in decibels
+                return { frequency, Q: peakDb(frequency, bandwidth) };
             });
         }
 
@@ -348,6 +418,121 @@
             };
         }
 
+        // ---------- Speech ----------
+
+        /** Turn syllables into moments the mouth moves between, plus when each pitch starts. */
+        function compose(syllables) {
+            const moments = [];
+            const pitches = [];
+            const add = (t, formants, voice, breath = 0, hiss = 0, hissHz = 4000) => {
+                // Short syllables can crowd their own consonants; time still only moves forward
+                const last = moments.length ? moments.at(-1).t + 0.004 : 0;
+                moments.push({ t: Math.max(t, last), formants, voice, breath, hiss, hissHz });
+            };
+            const split = (text) => text.split(' ').filter(Boolean);
+            const sounds = (names) => split(names).flatMap((name) =>
+                CONSONANTS[name].map(([secs, formants, ...levels]) => ({ secs, formants, levels })));
+            const length = (list) => list.reduce((sum, sound) => sum + sound.secs, 0);
+            const sayConsonants = (list, start) => {
+                for (const { secs, formants, levels } of list) {
+                    const edge = Math.min(0.015, secs / 3);
+                    add(start + edge, formants, ...levels);
+                    add(start + secs - edge, formants, ...levels);
+                    start += secs;
+                }
+            };
+
+            const parts = syllables.map(([semitone, seconds, before, vowels, after]) => ({
+                semitone, seconds, before: sounds(before), after: sounds(after),
+                path: split(vowels).map((name) => VOWELS[name]),
+            }));
+            // Between two vowels, consonants may fill at most half the syllable, or fast words lose their vowels
+            parts.forEach((part, i) => {
+                const cluster = [...part.after, ...(parts[i + 1]?.before ?? [])];
+                const squeeze = Math.min(1, part.seconds * 0.5 / length(cluster));
+                cluster.forEach((sound) => { sound.secs *= squeeze; });
+            });
+
+            let start = length(parts[0].before) + 0.02;
+            add(0, parts[0].before[0]?.formants ?? parts[0].path[0], 0);
+            parts.forEach(({ semitone, seconds, before, path, after }, i) => {
+                // Vowels keep the rhythm, so a syllable's first consonants borrow time from the one before
+                const end = start + seconds - length(parts[i + 1]?.before ?? []);
+                const vowelEnd = end - length(after);
+                const [from, to] = [path[0], path.at(-1)];
+
+                pitches.push({ t: start - length(before), hz: GRID_LOWEST_HZ * 2 ** (semitone / 12) });
+                sayConsonants(before, start - length(before));
+                add(start + 0.03, from, 1);
+                if (from !== to) add(vowelEnd - Math.min(0.2, (vowelEnd - start) * 0.6), from, 1);
+                add(vowelEnd - 0.03, to, 0.9);
+                sayConsonants(after, vowelEnd);
+                if (i === parts.length - 1) add(end + 0.06, to, 0);
+                start += seconds;
+            });
+            return { moments, pitches, duration: moments.at(-1).t };
+        }
+
+        let noiseBuffer;
+        function startSpeech(syllables) {
+            const { moments, pitches, duration } = compose(syllables);
+            if (!noiseBuffer) {
+                noiseBuffer = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+                noiseBuffer.getChannelData(0).forEach((_, i, samples) => { samples[i] = Math.random() * 2 - 1; });
+            }
+
+            const fade = new GainNode(ctx);
+            const formants = [...moments[0].formants, ...FIXED_FORMANTS].map((frequency, i) =>
+                new BiquadFilterNode(ctx, { type: 'lowpass', frequency, Q: peakDb(frequency, BANDWIDTHS[i]) }));
+            formants.reduce((a, b) => a.connect(b)).connect(fade).connect(output);
+
+            const cords = new OscillatorNode(ctx, { type: 'sawtooth', frequency: pitches[0].hz });
+            const noise = new AudioBufferSourceNode(ctx, { buffer: noiseBuffer, loop: true });
+            const voice = new GainNode(ctx, { gain: 0 });
+            const breath = new GainNode(ctx, { gain: 0 });
+            const hiss = new GainNode(ctx, { gain: 0 });
+            const hissFilter = new BiquadFilterNode(ctx, { type: 'bandpass', frequency: 4000, Q: 1.5 });
+            // Takes the edge off the brightest hiss, the s and z at 6000 Hz
+            const softener = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 4500, Q: 0.5 });
+            cords.connect(voice).connect(formants[0]);
+            noise.connect(breath).connect(formants[0]);
+            noise.connect(hissFilter).connect(softener).connect(hiss).connect(fade);
+
+            const at = ctx.currentTime + 0.01;
+            for (const moment of moments) {
+                const t = at + moment.t;
+                moment.formants.forEach((hz, i) => {
+                    formants[i].frequency.linearRampToValueAtTime(hz, t);
+                    formants[i].Q.linearRampToValueAtTime(peakDb(hz, BANDWIDTHS[i]), t);
+                });
+                voice.gain.linearRampToValueAtTime(moment.voice * SPEECH_LEVEL, t);
+                breath.gain.linearRampToValueAtTime(moment.breath * SPEECH_LEVEL, t);
+                hiss.gain.linearRampToValueAtTime(moment.hiss * HISS_LEVEL, t);
+                hissFilter.frequency.linearRampToValueAtTime(moment.hissHz, t);
+            }
+            for (const { t, hz } of pitches) cords.frequency.setTargetAtTime(hz, at + t, 0.02);
+
+            const stop = (t) => [cords, noise].forEach((source) => source.stop(t));
+            cords.onended = () => fade.disconnect();
+            [cords, noise].forEach((source) => source.start());
+            stop(at + duration + 0.05);
+            ringUntil(at + duration);
+
+            return {
+                release() {
+                    // Phones only unlock sound when a finger lifts, so a first tap plays the whole phrase
+                    if (ctx.state !== 'running') {
+                        void ctx.resume();
+                        return;
+                    }
+                    const now = ctx.currentTime;
+                    if (now >= at + duration) return;
+                    fade.gain.setTargetAtTime(0, now, 0.02);
+                    stop(now + 0.2);
+                },
+            };
+        }
+
         // ---------- Holding notes ----------
 
         // What is holding each note down: a pointer id, a key code, or 'pad'. Two can share a note.
@@ -355,6 +540,11 @@
         const voices = new Map(); // note index => voice
         let lastNote = 5; // G3, until a key is played
         let quietAt = 0;
+
+        /** Keep the scope running until the echoes of a sound ending at `time` have faded. */
+        function ringUntil(time) {
+            quietAt = Math.max(quietAt, time + 3);
+        }
 
         function press(holder, note) {
             if (holders.get(holder) === note) return;
@@ -384,7 +574,7 @@
             voices.get(note).release();
             voices.delete(note);
             buttons[note].classList.remove('on');
-            quietAt = ctx.currentTime + 3; // the echoes have faded by then
+            ringUntil(ctx.currentTime);
         }
 
         // ---------- The keys ----------
@@ -427,6 +617,48 @@
         }
         // A long press is a held note, not a menu
         $('inputs').addEventListener('contextmenu', (event) => event.preventDefault());
+
+        // ---------- The phrases ----------
+
+        const speaking = new Map(); // pointer id or key code => { phrase, speech }
+
+        function speak(holder, phrase) {
+            hush(holder);
+            openAudio();
+            speaking.set(holder, { phrase, speech: startSpeech(PHRASES[phrase].syllables) });
+            showPhrases();
+            startScope();
+        }
+
+        function hush(holder) {
+            if (!speaking.has(holder)) return;
+            speaking.get(holder).speech.release();
+            speaking.delete(holder);
+            showPhrases();
+        }
+
+        const phraseButtons = PHRASES.map(({ text, code }, phrase) => {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.setAttribute('aria-label', text);
+            const small = document.createElement('small');
+            small.textContent = code.at(-1);
+            button.append(text, small);
+            button.addEventListener('pointerdown', (event) => {
+                button.setPointerCapture(event.pointerId);
+                speak(event.pointerId, phrase);
+            });
+            for (const type of ['pointerup', 'pointercancel']) {
+                button.addEventListener(type, (event) => hush(event.pointerId));
+            }
+            return button;
+        });
+        $('phrases').append(...phraseButtons);
+
+        function showPhrases() {
+            const held = new Set([...speaking.values()].map(({ phrase }) => phrase));
+            phraseButtons.forEach((button, i) => button.classList.toggle('on', held.has(i)));
+        }
 
         // ---------- The map ----------
 
@@ -504,6 +736,14 @@
                 if (!voices.size) press('pad', lastNote);
                 return;
             }
+            const spoken = event.code === 'Enter'
+                ? phraseButtons.indexOf(event.target)
+                : PHRASES.findIndex(({ code }) => code === event.code);
+            if (spoken >= 0) {
+                event.preventDefault();
+                if (!event.repeat) speak(event.code, spoken);
+                return;
+            }
             const played = KEY_CODES.indexOf(event.code);
             const focused = event.code === 'Enter' ? noteOf(event.target) : null;
             const note = played >= 0 ? played : focused;
@@ -512,6 +752,7 @@
             if (!event.repeat) press(event.code, note);
         });
         document.addEventListener('keyup', (event) => {
+            hush(event.code);
             if (!ARROWS[event.key]) lift(event.code);
             else if (padPointer === null) lift('pad');
         });
@@ -519,6 +760,7 @@
         window.addEventListener('blur', () => {
             padPointer = null;
             [...holders.keys()].forEach(lift);
+            [...speaking.keys()].forEach(hush);
         });
 
         // ---------- The oscilloscope ----------
