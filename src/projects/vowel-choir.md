@@ -21,7 +21,7 @@ The sixteen keys climb three octaves of the G major pentatonic scale, from the b
 
 On a touchscreen, play with one hand and steer with the other. On a computer, click the demo first, then play the block of keys from 1 to V, with the space bar for the low E, and steer with the mouse or the arrow keys. The map also works by itself, singing the last note you played.
 
-Four more buttons speak: "Systems online", "Data loading", "Access granted", and "Pattern detected". Hold one to hear its phrase, and let go to cut it off. On a computer, they're the keys from 5 to 8. The phrases are synthesized too, with consonants made of noise, silence, and fast slides between mouth positions, and their pitches stay on the same scale as the keys.
+The four blue buttons speak. From left to right, they say "Systems online", "Data loading", "Access granted", and "Pattern detected". Hold one to hear its phrase, and let go to cut it off. On a computer, they're the keys from 5 to 8. The phrases are synthesized too, with consonants made of noise, silence, and fast slides between mouth positions, all spoken on a single low G.
 
 Each note has its own voice, the one from the <a href="/project/vowel-synthesis/">Vowel Synthesis Demo</a>: a plain buzz for the vocal cords and five filters for the mouth. High notes borrow a trick from sopranos, who open their mouths wider as they climb to keep the lowest resonance near the note they're singing.
 

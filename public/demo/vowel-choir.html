@@ -14,6 +14,7 @@
             --line: #5a4f7a;
             --text: #f0ecf8;
             --muted: #b0a6c8;
+            --phrase: #3f7fe0;
             --signal: #ffb454;
             --signal-ink: #2b1a00;
         }
@@ -130,13 +131,10 @@
 
         #phrases button {
             height: 52px;
-            line-height: 1.2;
         }
 
-        @media (max-width: 639px) {
-            #phrases button {
-                font-size: 13px;
-            }
+        #phrases button:not(.on) {
+            background: var(--phrase);
         }
 
         button {
@@ -290,36 +288,36 @@
             r: [[0.08, [350, 1100, 1500], 0.6, 0, 0, 2000]],
         };
 
-        // Each syllable: semitones above the grid's lowest note, seconds, consonants, vowels, consonants.
-        // The pitches stay on the choir's scale, so a phrase fits over any chord.
+        // Each syllable: seconds, consonants, vowels, consonants
         const PHRASES = [
             {
                 text: 'Systems online', code: 'Digit5', syllables: [
-                    [7, 0.28, 's', 'bit', 's'], [7, 0.32, 't', 'but', 'm z'],
-                    [4, 0.26, '', 'bot', 'n'], [0, 0.5, 'l', 'bot bit', 'n'],
+                    [0.28, 's', 'bit', 's'], [0.32, 't', 'but', 'm z'],
+                    [0.26, '', 'bot', 'n'], [0.5, 'l', 'bot bit', 'n'],
                 ],
             },
             {
                 text: 'Data loading', code: 'Digit6', syllables: [
-                    [4, 0.28, 'd', 'bet bit', ''], [4, 0.24, 'd', 'but', ''],
-                    [7, 0.32, 'l', 'bought book', ''], [2, 0.42, 'd', 'bit', 'ng'],
+                    [0.28, 'd', 'bet bit', ''], [0.24, 'd', 'but', ''],
+                    [0.32, 'l', 'bought book', ''], [0.42, 'd', 'bit', 'ng'],
                 ],
             },
             {
                 text: 'Access granted', code: 'Digit7', syllables: [
-                    [7, 0.28, '', 'bat', 'k'], [4, 0.34, 's', 'bet', 's'],
-                    [4, 0.36, 'g r', 'bat', 'n'], [0, 0.4, 't', 'bit', 'd'],
+                    [0.28, '', 'bat', 'k'], [0.34, 's', 'bet', 's'],
+                    [0.36, 'g r', 'bat', 'n'], [0.4, 't', 'bit', 'd'],
                 ],
             },
             {
                 text: 'Pattern detected', code: 'Digit8', syllables: [
-                    [4, 0.24, 'p', 'bat', ''], [4, 0.28, 'd', 'bird', 'n'],
-                    [2, 0.2, 'd', 'bit', ''], [7, 0.34, 't', 'bet', 'k'], [0, 0.4, 't', 'bit', 'd'],
+                    [0.24, 'p', 'bat', ''], [0.28, 'd', 'bird', 'n'],
+                    [0.2, 'd', 'bit', ''], [0.34, 't', 'bet', 'k'], [0.4, 't', 'bit', 'd'],
                 ],
             },
         ];
 
         const LEVEL = 0.1; // per voice
+        const SPEECH_HZ = 98; // G2, the root of the choir's scale
         const SPEECH_LEVEL = 0.16;
         const HISS_LEVEL = 0.35;
         const RELEASE = 0.12; // seconds, a time constant
@@ -360,7 +358,7 @@
 
         // ---------- The voices ----------
 
-        let ctx, output, analyser;
+        let ctx, output, compressor, analyser; // output has the echo; the compressor is past it
         function openAudio() {
             if (!ctx) {
                 // Lets iPhones play this with the ring switch on silent
@@ -369,7 +367,7 @@
                 output = new GainNode(ctx);
                 const echo = new DelayNode(ctx, { delayTime: 0.31 });
                 const feedback = new GainNode(ctx, { gain: 0.18 });
-                const compressor = new DynamicsCompressorNode(ctx, { threshold: -14, ratio: 6 });
+                compressor = new DynamicsCompressorNode(ctx, { threshold: -14, ratio: 6 });
                 output.connect(compressor);
                 output.connect(feedback).connect(echo).connect(compressor);
                 echo.connect(feedback);
@@ -420,10 +418,9 @@
 
         // ---------- Speech ----------
 
-        /** Turn syllables into moments the mouth moves between, plus when each pitch starts. */
+        /** Turn syllables into moments the mouth moves between. */
         function compose(syllables) {
             const moments = [];
-            const pitches = [];
             const add = (t, formants, voice, breath = 0, hiss = 0, hissHz = 4000) => {
                 // Short syllables can crowd their own consonants; time still only moves forward
                 const last = moments.length ? moments.at(-1).t + 0.004 : 0;
@@ -442,8 +439,8 @@
                 }
             };
 
-            const parts = syllables.map(([semitone, seconds, before, vowels, after]) => ({
-                semitone, seconds, before: sounds(before), after: sounds(after),
+            const parts = syllables.map(([seconds, before, vowels, after]) => ({
+                seconds, before: sounds(before), after: sounds(after),
                 path: split(vowels).map((name) => VOWELS[name]),
             }));
             // Between two vowels, consonants may fill at most half the syllable, or fast words lose their vowels
@@ -455,13 +452,12 @@
 
             let start = length(parts[0].before) + 0.02;
             add(0, parts[0].before[0]?.formants ?? parts[0].path[0], 0);
-            parts.forEach(({ semitone, seconds, before, path, after }, i) => {
+            parts.forEach(({ seconds, before, path, after }, i) => {
                 // Vowels keep the rhythm, so a syllable's first consonants borrow time from the one before
                 const end = start + seconds - length(parts[i + 1]?.before ?? []);
                 const vowelEnd = end - length(after);
                 const [from, to] = [path[0], path.at(-1)];
 
-                pitches.push({ t: start - length(before), hz: GRID_LOWEST_HZ * 2 ** (semitone / 12) });
                 sayConsonants(before, start - length(before));
                 add(start + 0.03, from, 1);
                 if (from !== to) add(vowelEnd - Math.min(0.2, (vowelEnd - start) * 0.6), from, 1);
@@ -470,12 +466,12 @@
                 if (i === parts.length - 1) add(end + 0.06, to, 0);
                 start += seconds;
             });
-            return { moments, pitches, duration: moments.at(-1).t };
+            return { moments, duration: moments.at(-1).t };
         }
 
         let noiseBuffer;
         function startSpeech(syllables) {
-            const { moments, pitches, duration } = compose(syllables);
+            const { moments, duration } = compose(syllables);
             if (!noiseBuffer) {
                 noiseBuffer = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
                 noiseBuffer.getChannelData(0).forEach((_, i, samples) => { samples[i] = Math.random() * 2 - 1; });
@@ -484,9 +480,9 @@
             const fade = new GainNode(ctx);
             const formants = [...moments[0].formants, ...FIXED_FORMANTS].map((frequency, i) =>
                 new BiquadFilterNode(ctx, { type: 'lowpass', frequency, Q: peakDb(frequency, BANDWIDTHS[i]) }));
-            formants.reduce((a, b) => a.connect(b)).connect(fade).connect(output);
+            formants.reduce((a, b) => a.connect(b)).connect(fade).connect(compressor); // no echo on speech
 
-            const cords = new OscillatorNode(ctx, { type: 'sawtooth', frequency: pitches[0].hz });
+            const cords = new OscillatorNode(ctx, { type: 'sawtooth', frequency: SPEECH_HZ });
             const noise = new AudioBufferSourceNode(ctx, { buffer: noiseBuffer, loop: true });
             const voice = new GainNode(ctx, { gain: 0 });
             const breath = new GainNode(ctx, { gain: 0 });
@@ -510,7 +506,6 @@
                 hiss.gain.linearRampToValueAtTime(moment.hiss * HISS_LEVEL, t);
                 hissFilter.frequency.linearRampToValueAtTime(moment.hissHz, t);
             }
-            for (const { t, hz } of pitches) cords.frequency.setTargetAtTime(hz, at + t, 0.02);
 
             const stop = (t) => [cords, noise].forEach((source) => source.stop(t));
             cords.onended = () => fade.disconnect();
@@ -637,13 +632,10 @@
             showPhrases();
         }
 
-        const phraseButtons = PHRASES.map(({ text, code }, phrase) => {
+        const phraseButtons = PHRASES.map(({ text }, phrase) => {
             const button = document.createElement('button');
             button.type = 'button';
             button.setAttribute('aria-label', text);
-            const small = document.createElement('small');
-            small.textContent = code.at(-1);
-            button.append(text, small);
             button.addEventListener('pointerdown', (event) => {
                 button.setPointerCapture(event.pointerId);
                 speak(event.pointerId, phrase);
