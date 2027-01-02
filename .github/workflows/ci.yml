@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   check:
-    runs-on: ubuntu-slim
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -18,6 +18,20 @@ jobs:
           node-version-file: package.json
           cache: npm
       - run: npm ci
-      - run: npm run lint
-      - run: npm test
-      - run: npm run build
+      - name: Lint, test and build, side by side
+        run: |
+          declare -A pids
+          for task in lint test build; do
+            npm run $task > "$RUNNER_TEMP/$task.log" 2>&1 &
+            pids[$task]=$!
+          done
+          failed=0
+          for task in lint test build; do
+            result=passed
+            wait ${pids[$task]} || { result=FAILED; failed=1; }
+            echo "::group::$task $result"
+            cat "$RUNNER_TEMP/$task.log"
+            echo "::endgroup::"
+            if [ $result = FAILED ]; then echo "::error::$task failed"; fi
+          done
+          exit $failed
